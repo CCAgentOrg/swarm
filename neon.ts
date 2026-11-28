@@ -6,11 +6,15 @@ export default defineConfig({
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {
-      // Default branch: no overrides, uses project defaults
+      // Default branch (production): no overrides, uses project defaults
+      return {};
+    }
+    if (branch.name === "dev") {
+      // Long-lived test/dev branch: never expires
       return {};
     }
     if (!branch.exists) {
-      // New non-default branches: auto-expire
+      // Any other new branch (ephemeral experiments): auto-expire
       // Run `neon checkout <name>` to create a new branch with these settings
       return { ttl: "7d" };
     }
