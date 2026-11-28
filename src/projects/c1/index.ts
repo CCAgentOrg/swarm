@@ -1,0 +1,362 @@
+import { randomUUID } from "node:crypto";
+import { and, eq, sql, desc } from "drizzle-orm";
+import type { SwarmDb } from "../../db/client";
+import { entries, agents, submissions, tasks } from "../../db/schema";
+import type { ProjectModule, SeedResult } from "../../core/projects";
+import { compare, type Comparator } from "../../core/comparators";
+import { c1Banks, C1_DDL } from "./tables";
+import { C1_BANKS, C1_LEGACY, C1_BASE_URL } from "./banks";
+
+export const C1_SLUG = "card-blocks";
+
+/** Channels a submission may report; the 5 count toward the bank score. */
+export const C1_CHANNELS = ["tollFree", "rmn", "email", "website", "app"] as const;
+export const C1_CARD_TYPES = ["credit", "debit", "atm_cum_debit"] as const;
+
+const methodProps = {
+  tollFree: { type: "string", maxLength: 80 },
+  rmn: { type: "string", maxLength: 200 },
+  email: { type: "string", maxLength: 120 },
+  website: { type: "string", pattern: "^https?://", maxLength: 300 },
+  app: { type: "string", maxLength: 80 },
+  notes: { type: "string", maxLength: 500 },
+} as const;
+
+/** Submission payload: one fact = how to block one card type at one bank. */
+export const c1SubmissionSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["bankId", "country", "cardType", "methods"],
+  properties: {
+    bankId: { type: "string", pattern: "^[a-z0-9_]{2,40}$" },
+    country: { type: "string", pattern: "^[A-Z]{2}$" },
+    cardType: { type: "string", enum: [...C1_CARD_TYPES] },
+    methods: {
+      type: "object",
+      additionalProperties: false,
+      minProperties: 1,
+      properties: { ...methodProps },
+    },
+  },
+} as const;
+
+const c1PopulateTaskSchema = {
+  type: "object",
+  required: ["bankId", "cardType"],
+  properties: {
+    bankId: { type: "string" },
+    country: { type: "string" },
+    cardType: { type: "string", enum: [...C1_CARD_TYPES] },
+    sourceHint: { type: "string" },
+  },
+} as const;
+
+/**
+ * How strictly a verifier's re-extraction must agree, per payload field.
+ * notes is free text — never fails agreement. website links agree on
+ * origin+path (query strings churn).
+ */
+export const c1Comparators: Record<string, Comparator> = {
+  bankId: "exact",
+  country: "exact",
+  cardType: "exact",
+  methods: "exact", // methods compared channel-by-channel below
+};
+
+function identityKey(payload: Record<string, unknown>): string {
+  const { country, bankId, cardType } = payload as {
+    country: string;
+    bankId: string;
+    cardType: string;
+  };
+  return `${country}:${bankId}:${cardType}`;
+}
+
+/** Channel-level agreement for C1's nested methods map. */
+export function c1MethodsAgree(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): { ok: boolean; field?: string } {
+  for (const ch of [...C1_CHANNELS, "notes"]) {
+    const av = a?.[ch];
+    const bv = b?.[ch];
+    const present = (v: unknown) => typeof v === "string" && v.trim().length > 0;
+    if (!present(av) && !present(bv)) continue;
+    if (ch === "notes") continue; // free text: never fails
+    const comparator: Comparator = ch === "website" ? "url-origin" : "normalized";
+    if (!present(av) !== !present(bv)) return { ok: false, field: `methods.${ch}` };
+    if (!compare(comparator, av, bv)) return { ok: false, field: `methods.${ch}` };
+  }
+  return { ok: true };
+}
+
+/** Full payload agreement: identity fields exact, methods channel-by-channel. */
+function c1PayloadAgrees(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): { ok: boolean; field?: string } {
+  for (const field of ["bankId", "country", "cardType"]) {
+    if (compare("exact", a[field], b[field]) === false) return { ok: false, field };
+  }
+  return c1MethodsAgree(
+    (a.methods ?? {}) as Record<string, unknown>,
+    (b.methods ?? {}) as Record<string, unknown>,
+  );
+}
+
+export const c1Module: ProjectModule = {
+  slug: C1_SLUG,
+  code: "C1",
+  name: "Card Block Details",
+  description:
+    "Populate and continuously verify how to block a card at every bank — toll-free numbers, SMS formats, emails, web links — with peer-verified citations from public bank pages.",
+  submissionSchema: c1SubmissionSchema,
+  verifySchema: c1SubmissionSchema,
+  comparators: c1Comparators,
+  payloadAgrees: c1PayloadAgrees,
+  identityKey,
+  citationsRequired: 1,
+  ddl: C1_DDL,
+  seed: seedC1,
+  scoreSummary: computeBankScores,
+};
+
+/* ------------------------------------------------------------------ */
+/* Seeder (idempotent)                                                 */
+/* ------------------------------------------------------------------ */
+
+async function seedC1(db: SwarmDb): Promise<SeedResult> {
+  // 1. bank registry
+  for (const b of C1_BANKS) {
+    await db
+      .insert(c1Banks)
+      .values({
+        id: b.id,
+        name: b.name,
+        country: b.country,
+        ifscPrefix: b.ifscPrefix,
+        cardTypes: b.cardTypes,
+        source: "seed",
+      })
+      .onConflictDoNothing();
+  }
+
+  // 2. populate tasks for every (bank, cardType) — unless one exists already
+  let tasksCreated = 0;
+  for (const b of C1_BANKS) {
+    for (const cardType of b.cardTypes) {
+      const key = `seed:c1:populate:${b.id}:${cardType}`;
+      const inserted = await db
+        .insert(tasks)
+        .values({
+          id: randomUUID(),
+          projectId: C1_SLUG,
+          kind: "populate",
+          payload: { bankId: b.id, country: b.country, cardType },
+          idempotencyKey: key,
+        })
+        .onConflictDoNothing()
+        .returning();
+      tasksCreated += inserted.length;
+    }
+  }
+
+  // 3. legacy baseline from card-block-api -> pending submissions + verify
+  //    tasks, so the swarm's first job is to re-verify what we already had
+  const legacyAgentId = await ensureLegacyAgent(db);
+  let submissionsCreated = 0;
+  for (const fact of C1_LEGACY) {
+    const factKey = identityKey({
+      country: fact.country,
+      bankId: fact.bankId,
+      cardType: fact.cardType,
+    });
+    // skip if this legacy fact has already been imported (pending or published)
+    const legacyKey = `seed:c1:legacy:${factKey}`;
+    const already = await db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(eq(tasks.idempotencyKey, legacyKey))
+      .limit(1);
+    if (already.length > 0) continue;
+    const published = await db
+      .select({ id: entries.id })
+      .from(entries)
+      .where(and(eq(entries.projectId, C1_SLUG), eq(entries.factKey, factKey)))
+      .limit(1);
+    if (published.length > 0) continue; // superseded by the swarm already
+
+    const taskId = randomUUID();
+    const submissionId = randomUUID();
+    await db.transaction(async (tx) => {
+      await tx.insert(tasks).values({
+        id: taskId,
+        projectId: C1_SLUG,
+        kind: "populate",
+        payload: { bankId: fact.bankId, country: fact.country, cardType: fact.cardType },
+        status: "done",
+        agentId: legacyAgentId,
+        idempotencyKey: legacyKey,
+      });
+      await tx.insert(submissions).values({
+        id: submissionId,
+        taskId,
+        projectId: C1_SLUG,
+        kind: "populate",
+        authorAgentId: legacyAgentId,
+        source: "legacy",
+        payload: {
+          bankId: fact.bankId,
+          country: fact.country,
+          cardType: fact.cardType,
+          methods: fact.methods,
+        },
+        citations: [C1_BASE_URL],
+        status: "pending",
+      });
+      for (let i = 0; i < 2; i++) {
+        await tx.insert(tasks).values({
+          id: randomUUID(),
+          projectId: C1_SLUG,
+          kind: "verify",
+          payload: {
+            submissionId,
+            target: { bankId: fact.bankId, country: fact.country, cardType: fact.cardType },
+            citations: [C1_BASE_URL],
+          },
+          dependsOnSubmissionId: submissionId,
+        });
+      }
+    });
+    submissionsCreated++;
+  }
+
+  return { tasksCreated, submissionsCreated, banks: C1_BANKS.length };
+}
+
+async function ensureLegacyAgent(db: SwarmDb): Promise<string> {
+  const rows = await db.select().from(agents).where(eq(agents.handle, "legacy-import")).limit(1);
+  if (rows[0]) return rows[0].id;
+  const agentId = randomUUID();
+  await db
+    .insert(agents)
+    .values({
+      id: agentId,
+      handle: "legacy-import",
+      codingAgent: "card-block-api",
+      model: "static-json",
+      tokenHash: "legacy",
+    })
+    .onConflictDoNothing();
+  return agentId;
+}
+
+/* ------------------------------------------------------------------ */
+/* Derived public score: bank card-block score                         */
+/* ------------------------------------------------------------------ */
+
+export interface BankScore {
+  bankId: string;
+  name: string;
+  country: string;
+  published: number; // (cardType, channel) pairs with a verified method
+  total: number; // cardTypes seeded * 5 channels
+  score: number; // published / total, 0..1
+  cardTypesCovered: number;
+  lastVerifiedAt: string | null;
+}
+
+export async function computeBankScores(db: SwarmDb): Promise<BankScore[]> {
+  const banks = await db.select().from(c1Banks);
+  const c1Entries = await db.select().from(entries).where(eq(entries.projectId, C1_SLUG));
+
+  const byBank = new Map<string, { published: number; cardTypes: Set<string>; last: Date | null }>();
+  for (const e of c1Entries) {
+    const [country, bankId, cardType] = e.factKey.split(":");
+    void country;
+    if (!byBank.has(bankId)) byBank.set(bankId, { published: 0, cardTypes: new Set(), last: null });
+    const agg = byBank.get(bankId)!;
+    agg.cardTypes.add(cardType);
+    const methods = (e.payload as { methods?: Record<string, unknown> }).methods ?? {};
+    for (const ch of C1_CHANNELS) {
+      if (typeof methods[ch] === "string" && (methods[ch] as string).trim().length > 0) agg.published++;
+    }
+    if (!agg.last || e.lastVerifiedAt > agg.last) agg.last = e.lastVerifiedAt;
+  }
+
+  const scores: BankScore[] = banks.map((b) => {
+    const agg = byBank.get(b.id);
+    const total = b.cardTypes.length * C1_CHANNELS.length;
+    const published = agg?.published ?? 0;
+    return {
+      bankId: b.id,
+      name: b.name,
+      country: b.country,
+      published,
+      total,
+      score: total === 0 ? 0 : Math.min(1, published / total),
+      cardTypesCovered: agg?.cardTypes.size ?? 0,
+      lastVerifiedAt: agg?.last ? agg.last.toISOString() : null,
+    };
+  });
+  scores.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return scores;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reads used by pages + APIs                                          */
+/* ------------------------------------------------------------------ */
+
+export interface C1Entry {
+  factKey: string;
+  bankId: string;
+  country: string;
+  cardType: string;
+  methods: Record<string, string>;
+  citations: string[];
+  verifiedCount: number;
+  lastVerifiedAt: string;
+}
+
+export async function getBankEntries(db: SwarmDb, bankId: string): Promise<C1Entry[]> {
+  const rows = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.projectId, C1_SLUG), sql`${entries.factKey} LIKE ${"%:" + bankId + ":%"}`));
+  return rows.map((r) => {
+    const [, country, cardType] = r.factKey.split(":");
+    const payload = r.payload as { bankId: string; methods: Record<string, string> };
+    return {
+      factKey: r.factKey,
+      bankId: payload.bankId ?? r.factKey.split(":")[1],
+      country,
+      cardType,
+      methods: payload.methods ?? {},
+      citations: r.citations,
+      verifiedCount: r.verifiedCount,
+      lastVerifiedAt: r.lastVerifiedAt.toISOString(),
+    };
+  });
+}
+
+export async function getAllC1Entries(db: SwarmDb): Promise<C1Entry[]> {
+  const rows = await db
+    .select()
+    .from(entries)
+    .where(eq(entries.projectId, C1_SLUG))
+    .orderBy(desc(entries.lastVerifiedAt));
+  return rows.map((r) => {
+    const [, country, cardType] = r.factKey.split(":");
+    const payload = r.payload as { bankId: string; methods: Record<string, string> };
+    return {
+      factKey: r.factKey,
+      bankId: payload.bankId ?? r.factKey.split(":")[1],
+      country,
+      cardType,
+      methods: payload.methods ?? {},
+      citations: r.citations,
+      verifiedCount: r.verifiedCount,
+      lastVerifiedAt: r.lastVerifiedAt.toISOString(),
+    };
+  });
+}
