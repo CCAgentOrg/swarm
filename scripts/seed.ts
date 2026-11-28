@@ -4,6 +4,10 @@
  * (it only ever adds what's missing). Run: npm run seed
  */
 import { count } from "drizzle-orm";
+import { loadEnvFile } from "../src/lib/env-file";
+
+loadEnvFile(); // pick up .env.local (DATABASE_URL) before anything touches env
+
 import { ensureReady } from "../src/db/client";
 import { c1Banks } from "../src/projects/c1/tables";
 import { tasks, entries, submissions } from "../src/db/schema";

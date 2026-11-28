@@ -7,8 +7,11 @@
  * confirm -> the fact publishes to the ledger.
  */
 import { randomUUID } from "node:crypto";
+import { loadEnvFile } from "../src/lib/env-file";
 
-const BASE = process.env.SWARM_URL ?? "http://localhost:3000";
+loadEnvFile(); // pick up .env.local (NEXT_PUBLIC_BASE_URL) if present
+
+const BASE = process.env.SWARM_URL ?? process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
 
 interface Agent {
   handle: string;

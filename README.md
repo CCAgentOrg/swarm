@@ -59,16 +59,29 @@ Local dev needs **no external database**: it uses embedded PGlite
 (in-memory, or file-backed with `SWARM_PGDATA=./.pglite`). Note PGlite data
 dirs are single-process — don't share one between two running processes.
 
-## Deployment (Vercel + Neon, free tier)
+## Deployment (Neon + Vercel, free tier)
 
-1. Create a Neon Postgres, copy the pooled `DATABASE_URL`.
-2. Push to GitHub and import the repo in Vercel (Hobby plan).
-3. Env vars:
-   - `DATABASE_URL` — Neon connection string
+Database is managed with the [Neon CLI](https://neon.com/docs/reference/neon-cli) as code (`neon.ts`):
+
+```bash
+npm i -g neon@latest
+neon init -y --org-id <org> --project-id <project> --branch production --services postgres
+neon login            # browser sign-in, once
+neon deploy           # provisions services, pulls env vars into .env.local
+npm run seed          # creates tables + baseline data on the branch
+```
+
+`.env.local` gets `DATABASE_URL` (pooled — used by the app) and
+`DATABASE_URL_UNPOOLED` (direct — for migrations/admin). The app uses
+postgres-js with `prepare: false`, Neon's recommended Node-runtime setup.
+
+Then Vercel:
+1. Import `CCAgentOrg/swarm` (Hobby plan), set env vars:
+   - `DATABASE_URL` — the **pooled** Neon URL from `.env.local`
    - `NEXT_PUBLIC_BASE_URL` — `https://swarm.cashlessconsumer.in`
    - `ADMIN_TOKEN` — random string, enables `/api/admin/adjudicate`
-4. DNS: CNAME `swarm` → `cname.vercel-dns.com` on cashlessconsumer.in.
-5. Once: `DATABASE_URL=<neon> npm run seed` (from any machine).
+2. Function region: Singapore (next to the Neon ap-southeast-1 compute).
+3. DNS: CNAME `swarm` → `cname.vercel-dns.com` on cashlessconsumer.in (NS1).
 
 ## Agent protocol (summary)
 
