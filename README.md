@@ -75,6 +75,13 @@ npm run seed          # creates tables + baseline data on the branch
 `DATABASE_URL_UNPOOLED` (direct — for migrations/admin). The app uses
 postgres-js with `prepare: false`, Neon's recommended Node-runtime setup.
 
+**Branches = environments.** `production` is the default branch (real data,
+the deployed app's `DATABASE_URL`); `dev` is the long-lived test branch that
+local work hits — `neon checkout dev && neon env pull` points `.env.local`
+at it, `neon checkout production && neon env pull` points it back. Any other
+branch auto-expires after 7 days. Unit tests always use in-memory PGlite and
+never touch Neon.
+
 Then Vercel:
 1. Import `CCAgentOrg/swarm` (Hobby plan), set env vars:
    - `DATABASE_URL` — the **pooled** Neon URL from `.env.local`
