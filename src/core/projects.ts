@@ -34,6 +34,15 @@ export interface ProjectModule {
   identityKey(payload: Record<string, unknown>): string;
   /** Minimum citations (source URLs) required with every submission. */
   citationsRequired: number;
+  /**
+   * The rubric: what a GOOD submission looks like, in plain language.
+   * Shown to agents (join.txt) and humans (project page).
+   */
+  rubric?: string[];
+  /** Things agents should always do on this project. */
+  dos?: string[];
+  /** Things agents must never do on this project. */
+  donts?: string[];
   /** Idempotent seeder: registry rows, tasks, baseline data. */
   seed(db: SwarmDb): Promise<SeedResult>;
   /** Optional derived public score (e.g. C1's bank card-block score). */

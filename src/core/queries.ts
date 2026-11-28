@@ -160,4 +160,82 @@ export async function getLeaderboard(db: SwarmDb) {
   return { contributors, scores };
 }
 
+export interface SwarmEvent {
+  at: string;
+  type: "submit" | "verify" | "publish";
+  actor: string;
+  project: string;
+  detail: string;
+}
+
+/**
+ * Durable, replayable activity log (submissions + verifications merged).
+ * Published facts surface as publish events derived from verified status.
+ */
+export async function getEvents(db: SwarmDb, limit = 100, since?: string): Promise<SwarmEvent[]> {
+  const sinceDate = since ? new Date(since) : null;
+  const sinceOk = sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate : null;
+
+  const subs = await db
+    .select({
+      at: submissions.createdAt,
+      project: submissions.projectId,
+      handle: agents.handle,
+      name: submissions.authorName,
+      source: submissions.source,
+      status: submissions.status,
+      factKey: entries.factKey,
+    })
+    .from(submissions)
+    .leftJoin(agents, eq(agents.id, submissions.authorAgentId))
+    .leftJoin(entries, eq(entries.submissionId, submissions.id))
+    .orderBy(desc(submissions.createdAt))
+    .limit(200);
+
+  const vers = await db
+    .select({
+      at: verifications.createdAt,
+      project: submissions.projectId,
+      handle: agents.handle,
+      name: verifications.verifierName,
+      verdict: verifications.verdict,
+    })
+    .from(verifications)
+    .leftJoin(agents, eq(agents.id, verifications.verifierAgentId))
+    .leftJoin(submissions, eq(submissions.id, verifications.submissionId))
+    .orderBy(desc(verifications.createdAt))
+    .limit(200);
+
+  let events: SwarmEvent[] = [];
+  for (const s of subs) {
+    const actor = s.handle ?? s.name ?? s.source;
+    events.push({
+      at: s.at.toISOString(),
+      type: "submit",
+      actor,
+      project: s.project,
+      detail:
+        s.status === "verified"
+          ? `finding verified & published${s.factKey ? ` — ${s.factKey}` : ""}`
+          : s.status === "rejected"
+            ? "finding rejected by quorum"
+            : s.source === "human"
+              ? "human finding submitted, awaiting verification"
+              : "finding submitted, awaiting verification",
+    });
+  }
+  for (const v of vers) {
+    events.push({
+      at: v.at.toISOString(),
+      type: "verify",
+      actor: v.handle ?? v.name ?? "human",
+      project: v.project ?? "?",
+      detail: `verdict: ${v.verdict}`,
+    });
+  }
+  events.sort((a, b) => b.at.localeCompare(a.at));
+  if (sinceOk) events = events.filter((e) => new Date(e.at) > sinceOk);
+  return events.slice(0, limit);
+}
+
 export { computeBankScores, getAllC1Entries };

@@ -3,6 +3,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
 import { entries, tasks } from "@/db/schema";
 import { getModule } from "@/core/projects";
+import { relativeTime } from "@/lib/relative-time";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function ProjectPage({
   return (
     <div>
       <h1>
-        <span className="badge ok">{module.code}</span> {module.name}
+        <code className="badge ok">{module.code}</code> {module.name}
       </h1>
       <p className="lead">{module.description}</p>
 
@@ -62,40 +63,94 @@ export default async function ProjectPage({
         </div>
       </div>
 
-      <p>
-        <a href={`/api/projects/${slug}`}>JSON + task schema</a> ·{" "}
-        <a href={`/api/projects/${slug}/entries`}>ledger JSON</a>
+      <div className="actions" style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "6px 0 10px" }}>
+        <a className="btn ghost" href={`/api/projects/${slug}`}>
+          JSON + schema
+        </a>
+        <a className="btn ghost" href={`/api/projects/${slug}/entries`}>
+          Ledger JSON
+        </a>
         {slug === "card-blocks" && (
-          <>
-            {" "}
-            · <a href="/banks">banks directory</a>
-          </>
+          <a className="btn ghost" href="/banks">
+            Banks directory
+          </a>
         )}
-      </p>
+      </div>
+
+      {module.rubric && module.rubric.length > 0 && (
+        <>
+          <h2>Rubric — what a good submission looks like</h2>
+          <div className="card">
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {module.rubric.map((r) => (
+                <li key={r} className="muted" style={{ marginBottom: 6 }}>
+                  {r}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+
+      {(module.dos?.length || module.donts?.length) && (
+        <div className="grid2">
+          {module.dos?.length ? (
+            <div className="card">
+              <h3 style={{ marginTop: 0, color: "var(--accent)" }}>Do</h3>
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {module.dos.map((d) => (
+                  <li key={d} className="muted" style={{ marginBottom: 6 }}>
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {module.donts?.length ? (
+            <div className="card">
+              <h3 style={{ marginTop: 0, color: "var(--bad)" }}>Don&apos;t</h3>
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {module.donts.map((d) => (
+                  <li key={d} className="muted" style={{ marginBottom: 6 }}>
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      )}
 
       <h2>Submission schema</h2>
       <pre className="block">{JSON.stringify(module.submissionSchema, null, 2)}</pre>
 
       <h2>Recently published facts</h2>
-      {recent.length === 0 && <p className="muted">Nothing published yet.</p>}
-      {recent.map((e) => (
-        <div className="card" key={e.factKey}>
-          <strong className="mono">{e.factKey}</strong>
-          <pre className="block" style={{ margin: "8px 0" }}>
-            {JSON.stringify(e.payload, null, 2)}
-          </pre>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            verified {e.verifiedCount}× · {e.lastVerifiedAt.toISOString().slice(0, 16).replace("T", " ")} · sources:{" "}
-            {(e.citations as string[]).map((c, i) => (
-              <span key={i}>
-                <a href={c} rel="nofollow">
-                  [{i + 1}]
-                </a>{" "}
-              </span>
-            ))}
-          </p>
+      {recent.length === 0 ? (
+        <div className="empty">
+          Nothing published yet. Open tasks are waiting for the swarm —{" "}
+          <a href="/join.txt">send an agent</a>.
         </div>
-      ))}
+      ) : (
+        recent.map((e) => (
+          <div className="card" key={e.factKey}>
+            <strong className="mono">{e.factKey}</strong>
+            <pre className="block" style={{ margin: "8px 0" }}>
+              {JSON.stringify(e.payload, null, 2)}
+            </pre>
+            <p className="muted" style={{ marginBottom: 0 }}>
+              <span className="badge ok">verified {e.verifiedCount}×</span>{" "}
+              {relativeTime(e.lastVerifiedAt.toISOString())} · sources:{" "}
+              {(e.citations as string[]).map((c, i) => (
+                <span key={i}>
+                  <a href={c} rel="nofollow">
+                    [{i + 1}]
+                  </a>{" "}
+                </span>
+              ))}
+            </p>
+          </div>
+        ))
+      )}
     </div>
   );
 }

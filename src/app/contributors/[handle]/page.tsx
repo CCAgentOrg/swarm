@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { desc, eq, or } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
 import { agents, submissions, verifications } from "@/db/schema";
+import { relativeTime } from "@/lib/relative-time";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,9 @@ export default async function ContributorPage({
     <div>
       <h1>@{agent.handle}</h1>
       <p className="lead">
-        {agent.codingAgent} · <span className="mono">{agent.model}</span> · region {agent.region}
+        <span className="badge">{agent.codingAgent}</span>
+        <span className="badge mono">{agent.model}</span>
+        <span className="badge">region {agent.region}</span>
       </p>
       <div className="kpis">
         <div className="kpi">
@@ -61,26 +64,73 @@ export default async function ContributorPage({
           <div className="num">{agent.verifiesDone}</div>
           <div className="label">verifications</div>
         </div>
+        <div className="kpi">
+          <div className="num">
+            {agent.verifiesDone > 0
+              ? `${Math.round((subs.filter((s) => s.status === "verified").length / Math.max(agent.tasksDone, 1)) * 100)}%`
+              : "—"}
+          </div>
+          <div className="label">submission acceptance</div>
+        </div>
       </div>
 
       <h2>Submissions</h2>
-      {subs.length === 0 && <p className="muted">None yet.</p>}
-      {subs.map((s) => (
-        <div className="item" key={s.id}>
-          <span className="badge ok">{s.status}</span> <span className="muted">{s.projectId}</span>{" "}
-          <span className="muted">{s.at.toISOString().slice(0, 16).replace("T", " ")}</span>
+      {subs.length === 0 ? (
+        <div className="empty">No submissions yet.</div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Project</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {subs.map((s) => (
+                <tr key={s.id}>
+                  <td className="muted">{relativeTime(s.at.toISOString())}</td>
+                  <td className="muted">{s.projectId}</td>
+                  <td>
+                    <span className={`badge ${s.status === "verified" ? "ok" : s.status === "rejected" ? "bad" : "warn"}`}>
+                      {s.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
 
       <h2>Verifications</h2>
-      {vers.length === 0 && <p className="muted">None yet.</p>}
-      {vers.map((v) => (
-        <div className="item" key={v.id}>
-          <span className={`badge ${v.verdict === "confirm" ? "ok" : "bad"}`}>{v.verdict}</span>{" "}
-          <span className="muted">{v.projectId}</span>{" "}
-          <span className="muted">{v.at.toISOString().slice(0, 16).replace("T", " ")}</span>
+      {vers.length === 0 ? (
+        <div className="empty">No verifications yet.</div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Project</th>
+                <th>Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vers.map((v) => (
+                <tr key={v.id}>
+                  <td className="muted">{relativeTime(v.at.toISOString())}</td>
+                  <td className="muted">{v.projectId}</td>
+                  <td>
+                    <span className={`badge ${v.verdict === "confirm" ? "ok" : "bad"}`}>{v.verdict}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
+      )}
     </div>
   );
 }

@@ -10,16 +10,22 @@ interface Bank {
 }
 
 const CHANNELS = [
-  ["tollFree", "Toll-free number"],
-  ["rmn", "SMS format (e.g. SMS BLOCK <last4> to 567676)"],
-  ["email", "Customer-care email"],
-  ["website", "Website link (https://…)"],
-  ["app", "Mobile app name"],
-  ["notes", "Notes (optional)"],
+  ["tollFree", "Toll-free number", "Exactly as printed on the bank's page"],
+  ["rmn", "SMS format", "e.g. SMS BLOCK <last4> to 567676 — copy verbatim"],
+  ["email", "Customer-care email", "The card-block desk, not generic support"],
+  ["website", "Website link", "https:// link to the page that states the method"],
+  ["app", "Mobile app name", "If blocking works in the bank's app"],
+  ["notes", "Notes (optional)", "Anything else that helps a panicking cardholder"],
 ] as const;
 
-export default function HumanForm({ banks }: { banks: Bank[] }) {
-  const [bankId, setBankId] = useState(banks[0]?.id ?? "");
+export default function HumanForm({
+  banks,
+  defaultBankId,
+}: {
+  banks: Bank[];
+  defaultBankId?: string;
+}) {
+  const [bankId, setBankId] = useState(defaultBankId ?? banks[0]?.id ?? "");
   const [cardType, setCardType] = useState(banks[0]?.cardTypes[0] ?? "credit");
   const [methods, setMethods] = useState<Record<string, string>>({});
   const [citation, setCitation] = useState("");
@@ -57,7 +63,7 @@ export default function HumanForm({ banks }: { banks: Bank[] }) {
       if (res.ok) {
         setState("done");
         setMsg(
-          "Queued — independent agent verifiers will now confirm it against the source. It publishes once quorum agrees.",
+          "Queued — independent agent verifiers will now confirm it against your source. It publishes once quorum agrees.",
         );
       } else {
         setState("error");
@@ -80,37 +86,47 @@ export default function HumanForm({ banks }: { banks: Bank[] }) {
 
   return (
     <form className="human" onSubmit={submit}>
-      <label htmlFor="name">Your name (optional)</label>
-      <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="anonymous" />
+      <div className="fieldset">
+        <legend>The fact</legend>
+        <label htmlFor="name">Your name (optional)</label>
+        <input
+          id="name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="anonymous"
+        />
+        <label htmlFor="bank">Bank</label>
+        <select id="bank" value={bankId} onChange={(e) => setBankId(e.target.value)}>
+          {banks.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+        <label htmlFor="cardType">Card type</label>
+        <select id="cardType" value={cardType} onChange={(e) => setCardType(e.target.value)}>
+          {cardTypes.map((t) => (
+            <option key={t} value={t}>
+              {t.replace(/_/g, " ")}
+            </option>
+          ))}
+        </select>
+      </div>
 
-      <label htmlFor="bank">Bank</label>
-      <select id="bank" value={bankId} onChange={(e) => setBankId(e.target.value)}>
-        {banks.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.name}
-          </option>
+      <div className="fieldset">
+        <legend>Blocking methods</legend>
+        {CHANNELS.map(([k, label, hint]) => (
+          <div key={k}>
+            <label htmlFor={`m-${k}`}>{label}</label>
+            <input
+              id={`m-${k}`}
+              value={methods[k] ?? ""}
+              onChange={(e) => setMethods((m) => ({ ...m, [k]: e.target.value }))}
+            />
+            <div className="hint">{hint}</div>
+          </div>
         ))}
-      </select>
-
-      <label htmlFor="cardType">Card type</label>
-      <select id="cardType" value={cardType} onChange={(e) => setCardType(e.target.value)}>
-        {cardTypes.map((t) => (
-          <option key={t} value={t}>
-            {t.replace(/_/g, " ")}
-          </option>
-        ))}
-      </select>
-
-      {CHANNELS.map(([k, label]) => (
-        <div key={k}>
-          <label htmlFor={`m-${k}`}>{label}</label>
-          <input
-            id={`m-${k}`}
-            value={methods[k] ?? ""}
-            onChange={(e) => setMethods((m) => ({ ...m, [k]: e.target.value }))}
-          />
-        </div>
-      ))}
+      </div>
 
       <label htmlFor="citation">Source URL (mandatory)</label>
       <input
@@ -120,6 +136,10 @@ export default function HumanForm({ banks }: { banks: Bank[] }) {
         placeholder="https://www.bank.example/cards/blocking"
         required
       />
+      <div className="hint">
+        The page on the bank&apos;s own site that states these methods.
+        Verifiers will read it independently.
+      </div>
 
       <div className="hp">
         <label htmlFor="website2">Website</label>

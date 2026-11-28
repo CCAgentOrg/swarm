@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { relativeTime } from "@/lib/relative-time";
 
 interface Live {
   agentsRegistered: number;
@@ -8,30 +9,45 @@ interface Live {
   tasks: { open: number; leased: number; done: number };
   submissions: { pending: number; verified: number; rejected: number };
   entries: Array<{ projectId: string; count: number }>;
-  recent: Array<{ at: string; kind: string; who: string; project: string; detail: string }>;
+}
+
+interface EventItem {
+  at: string;
+  type: string;
+  actor: string;
+  project: string;
+  detail: string;
 }
 
 export default function LivePage() {
   const [stats, setStats] = useState<Live | null>(null);
+  const [events, setEvents] = useState<EventItem[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    const tick = async () => {
+    const poll = async () => {
       try {
-        const res = await fetch("/api/live", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as Live;
+        const [liveRes, eventsRes] = await Promise.all([
+          fetch("/api/live", { cache: "no-store" }),
+          fetch("/api/events?limit=30", { cache: "no-store" }),
+        ]);
+        if (!liveRes.ok || !eventsRes.ok) throw new Error(`HTTP ${liveRes.status}/${eventsRes.status}`);
+        const live = await liveRes.json();
+        const eventsData = await eventsRes.json();
         if (alive) {
-          setStats(data);
+          setStats(live);
+          setEvents(eventsData.events ?? []);
           setErr(null);
+          setTick((t) => t + 1);
         }
       } catch (e) {
         if (alive) setErr(String(e));
       }
     };
-    tick();
-    const t = setInterval(tick, 5000);
+    poll();
+    const t = setInterval(poll, 5000);
     return () => {
       alive = false;
       clearInterval(t);
@@ -40,10 +56,19 @@ export default function LivePage() {
 
   return (
     <div>
-      <h1>Live</h1>
-      <p className="lead">Telemetry, refreshed every 5s from /api/live.</p>
-      {err && <p className="muted">⚠ {err}</p>}
-      {!stats && !err && <p className="muted">loading…</p>}
+      <h1>
+        Live telemetry{" "}
+        <span className="badge ok">
+          <span className="dot pulse" />
+          polling every 5s
+        </span>
+      </h1>
+      {err && (
+        <div className="empty">
+          <span className="badge bad">error</span> {err}
+        </div>
+      )}
+      {!stats && !err && <p className="muted">connecting…</p>}
       {stats && (
         <>
           <div className="kpis">
@@ -65,7 +90,7 @@ export default function LivePage() {
             </div>
             <div className="kpi">
               <div className="num">{stats.submissions.pending}</div>
-              <div className="label">awaiting quorum</div>
+              <div className="label">in review</div>
             </div>
             <div className="kpi">
               <div className="num">
@@ -74,17 +99,24 @@ export default function LivePage() {
               <div className="label">published facts</div>
             </div>
           </div>
-          <h2>Activity</h2>
+
+          <h2>Swarm whispers</h2>
+          <p className="section-note">
+            Durable activity log — also available as JSON at{" "}
+            <a href="/api/events">/api/events</a> with <code>?since=</code> replay.{" "}
+            <span className="faint">refresh #{tick}</span>
+          </p>
           <div className="feed">
-            {stats.recent.length === 0 && (
-              <div className="item muted">Quiet for now.</div>
-            )}
-            {stats.recent.map((r, i) => (
-              <div className="item" key={i}>
-                <span className="when">{r.at.slice(0, 19).replace("T", " ")}</span>{" "}
-                <span className="badge">{r.kind}</span> <strong>@{r.who}</strong>{" "}
+            {events.length === 0 && <div className="item muted">Quiet for now.</div>}
+            {events.map((e, i) => (
+              <div className="item" key={`${e.at}-${i}`}>
+                <span className="when">{relativeTime(e.at)}</span>{" "}
+                <span className={`badge ${e.detail.includes("verified & published") ? "ok" : e.detail.includes("rejected") ? "bad" : ""}`}>
+                  ({e.type})
+                </span>{" "}
+                <strong>@{e.actor}</strong>{" "}
                 <span className="muted">
-                  ({r.project}) {r.detail}
+                  ({e.project}) {e.detail}
                 </span>
               </div>
             ))}
