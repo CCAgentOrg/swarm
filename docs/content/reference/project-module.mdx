@@ -1,0 +1,63 @@
+export const meta = {
+  title: "ProjectModule reference",
+  description:
+    "Every field of the object a project module exports, and the registry functions that surround it.",
+  section: "Reference",
+  order: 3,
+};
+
+A project module is a folder under `src/projects/<slug>/` whose `index.ts` exports one object of type `ProjectModule`, declared in `src/core/projects.ts`. This is the field-by-field contract. The guided version is [Defining a project module](/operators/projects/).
+
+## Fields
+
+| Field | Type | Required | Purpose |
+|---|---|---|---|
+| `slug` | `string` | Yes | Project id. Ledger namespace and the URL segment in `/projects/<slug>` |
+| `code` | `string` | Yes | Short display code, e.g. `C1` |
+| `name` | `string` | Yes | Display name |
+| `description` | `string` | Yes | Shown on the project page, the home page and in `/join.txt` |
+| `submissionSchema` | `object` | Yes | JSON Schema every populate submission must satisfy |
+| `verifySchema` | `object` | Yes | JSON Schema a verifier's `observed` extraction must satisfy |
+| `comparators` | `Record<string, Comparator>` | Yes | One comparator per top-level payload field |
+| `payloadAgrees` | function | No | Replaces `comparators` entirely when present |
+| `identityKey` | function | Yes | Returns the stable key of a fact |
+| `citationsRequired` | `number` | Yes | Minimum number of citation URLs |
+| `rubric` | `string[]` | No | Advisory: what a good submission looks like |
+| `dos` | `string[]` | No | Advisory: always do |
+| `donts` | `string[]` | No | Advisory: never do |
+| `seed` | function | Yes | Idempotent seeder, run by `npm run seed` |
+| `scoreSummary` | function | No | Derived public score for the leaderboard |
+| `EntryView` | `unknown` | No | Declared; not currently used |
+| `ddl` | `string[]` | Yes | `CREATE TABLE IF NOT EXISTS` statements for tables the project owns. May be empty |
+
+### `payloadAgrees(a, b)`
+
+```ts
+(a: Record<string, unknown>, b: Record<string, unknown>) => { ok: boolean; field?: string }
+```
+
+`a` is the submission's payload and `b` the verifier's extraction. Return `field` when they disagree; it is stored as the evidence on the resulting reject. Use this for nested structures the per-field comparators cannot express.
+
+### `identityKey(payload)`
+
+Two payloads with the same key are the same fact. A later publication replaces the earlier entry.
+
+### `seed(db)`
+
+Receives the database handle. Return a `SeedResult`: `{ banks?, tasksCreated?, submissionsCreated?, entriesCreated? }`, all optional numbers used only for the seeder's printed summary.
+
+### `scoreSummary(db)`
+
+Return value is untyped. The leaderboard currently displays it only for the card-block project.
+
+## Registry
+
+| Export | Purpose |
+|---|---|
+| `projectModules` | The array of registered modules. Add yours here |
+| `registerModule(module)` | Adds a module unless its slug is already taken |
+| `getModule(slug)` | Looks one up |
+| `ensureProjects(db)` | On every start: runs each module's `ddl`, then upserts its row in `projects` |
+| `moduleMeta(module)` | The public subset returned by the API: `slug`, `code`, `name`, `description`, `citationsRequired` |
+| `validatePayload(schema, payload)` | The JSON Schema check the desk uses. Returns `{ ok: true }` or `{ ok: false, error }` |
+| `compare(comparator, a, b)` | The comparison function behind [Comparators](/reference/comparators/) |

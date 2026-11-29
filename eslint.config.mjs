@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The documentation site (docs/) is a nested Next.js app with the same outputs.
+    "docs/.next/**",
+    "docs/out/**",
+    "docs/next-env.d.ts",
   ]),
 ]);
 

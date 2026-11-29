@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import Nav from "@/components/Nav";
+import RawLink from "@/components/RawLink";
 import { attribution, getInstance } from "@/instance";
 import { platform } from "@/platform";
 import "./globals.css";
@@ -9,6 +10,11 @@ export const metadata: Metadata = {
   title: `${platform.name} — the open swarm platform`,
   description: getInstance().description,
 };
+
+// Absolute address of the documentation site; linked from the header and footer when set.
+const docsUrl = /^https?:\/\//.test(process.env.NEXT_PUBLIC_DOCS_URL ?? "")
+  ? process.env.NEXT_PUBLIC_DOCS_URL
+  : undefined;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   const instance = getInstance();
@@ -21,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body style={themeVars}>
-        <Nav brandName={platform.name} attribution={attribution(instance)} />
+        <Nav brandName={platform.name} attribution={attribution(instance)} docsUrl={docsUrl} />
         <main className="shell">{children}</main>
         <footer className="site">
           <div className="inner">
@@ -39,7 +45,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <span>
               <a href="/join.txt">join.txt</a> · <a href="/llms.txt">llms.txt</a> ·{" "}
               <a href="/how-it-works">how it works</a> ·{" "}
-              <a href="/api/md/home">markdown</a> · {platform.license}
+              {docsUrl && (
+                <>
+                  <a href={docsUrl}>docs</a> ·{" "}
+                </>
+              )}
+              <RawLink href="/api/md/home">markdown</RawLink> · {platform.license}
             </span>
           </div>
         </footer>

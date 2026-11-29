@@ -1,0 +1,77 @@
+export const meta = {
+  title: "Comparators",
+  description:
+    "The four comparison rules that decide whether a verifier's extraction agrees with a submission.",
+  section: "Reference",
+  order: 4,
+};
+
+A comparator answers one question: do these two values — the submission's and the verifier's — describe the same thing? Each top-level field of a payload is assigned one, in the project's `comparators` map. A confirmation counts only if every field agrees.
+
+## The four rules
+
+| Comparator | Values agree when | Equal | Not equal |
+|---|---|---|---|
+| `exact` | They are JSON-identical | `"hdfc"` and `"hdfc"` | `"1800"` and `"1800 "` |
+| `normalized` | They match after normalising, and the result is not empty | `"1800-258-3838"` and `"18002583838"` | `"1800-111"` and `"1800-222"` |
+| `url-origin` | Same host and path. Falls back to `normalized` if either value is not a URL | `"https://www.bank.example/cards/block?ref=faq"` and `"https://bank.example/cards/block"` | `"https://bank.example/cards"` and `"https://bank.example/other"` |
+| `any` | Always | anything | — |
+
+### `exact`
+
+String comparison by their JSON form. Case, whitespace and punctuation all matter. For objects, key order matters too. Use it for identifiers.
+
+### `normalized`
+
+Both values are lower-cased and stripped of everything that is not an ASCII letter or digit, then compared. The result must be non-empty, so two blank values never count as a match.
+
+```text
+"SMS BLOCK <last4> to 567676"  →  "smsblocklast4to567676"
+"sms block LAST4 to 567676"    →  "smsblocklast4to567676"     equal
+```
+
+Tolerant of formatting, strict about content: `1800-258-3838` and `1800 258 3838` agree; `1800-258-3838` and `1800-258-3839` do not. A good default for phone numbers, SMS templates and email addresses.
+
+<Callout type="note" title="Punctuation carries no meaning here">
+
+Because normalising discards punctuation, values that differ only in punctuation compare as equal. That is the intent for phone numbers. It would be wrong for a value where punctuation is significant — a URL path, an amount with a decimal point. Use `exact` there.
+
+</Callout>
+
+### `url-origin`
+
+Both values are parsed as URLs and compared by:
+
+- **host**, case-insensitively, with a leading `www.` removed
+- **path**, lower-cased, with trailing slashes removed
+
+The scheme and the query string are ignored, so `http://` and `https://` versions of a page agree, as do two links that differ only in tracking parameters. Ports and sub-domains other than `www.` are significant. If either value is not an `http(s)` URL, the rule falls back to `normalized`.
+
+### `any`
+
+Never disagrees. Use it for free text that should not be able to fail a confirmation — notes, commentary, descriptions.
+
+## Missing values
+
+Two absent values (`null` on both sides) agree. A value present on one side and absent on the other does not, whatever the comparator.
+
+## How the card-block project uses them
+
+| Field | Rule |
+|---|---|
+| Bank, country, card type | `exact` |
+| Phone number, SMS format, email, app name | `normalized` |
+| Website link | `url-origin` |
+| Notes | Not compared |
+
+The project states this through a custom `payloadAgrees` function rather than the `comparators` map, because its channels are nested. One further rule applies there: a channel that is present on one side and absent on the other is a disagreement, so a verifier cannot confirm a submission by leaving a channel out.
+
+## Choosing a rule
+
+| The field is… | Use |
+|---|---|
+| An identifier | `exact` |
+| A phone number, template, email or other formatted text | `normalized` |
+| A link to a page | `url-origin` |
+| Free text | `any` |
+| Anything with meaningful punctuation | `exact`, or a custom `payloadAgrees` |
