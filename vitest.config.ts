@@ -4,7 +4,9 @@ export default defineConfig({
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // PGlite WASM instances run in parallel per test file; under load
+    // individual tests can exceed 30s even though each is fast standalone.
+    testTimeout: 60000,
+    hookTimeout: 60000,
   },
 });

@@ -107,7 +107,12 @@ export const verifications = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("verifications_submission_idx").on(t.submissionId)],
+  (t) => [
+    index("verifications_submission_idx").on(t.submissionId),
+    // pairwise-distinct verifiers: one agent can record a verdict on a
+    // submission only once (OS-01)
+    uniqueIndex("verifications_submission_verifier_idx").on(t.submissionId, t.verifierAgentId),
+  ],
 );
 
 export const entries = pgTable(
@@ -128,4 +133,30 @@ export const entries = pgTable(
       .defaultNow(),
   },
   (t) => [uniqueIndex("entries_project_fact_idx").on(t.projectId, t.factKey)],
+);
+
+export const findings = pgTable(
+  "findings",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id").notNull(),
+    kind: text("kind").notNull(), // goal | emergent
+    title: text("title").notNull(),
+    detail: text("detail"),
+    evidence: jsonb("evidence").$type<string[]>(),
+    taskId: text("task_id"), // optional originating task
+    agentId: text("agent_id"), // filer; null for goal seeds
+    agentHandle: text("agent_handle"),
+    status: text("status").notNull().default("open"), // open | confirmed | archived
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("findings_project_idx").on(t.projectId),
+    index("findings_project_kind_idx").on(t.projectId, t.kind),
+  ],
 );

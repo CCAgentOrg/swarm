@@ -34,6 +34,12 @@ const stub: ProjectModule = {
   comparators: { message: "normalized" },
   identityKey: (p) => String(p.message).toLowerCase().replace(/\s+/g, " ").trim(),
   citationsRequired: 1,
+  goalFindings: [
+    {
+      title: "Plain message strings can be crowd-collected and peer-verified",
+      detail: "The stub project's only intended finding: normalized message facts survive 2-of-2 verification.",
+    },
+  ],
   ddl: [],
   seed: async (db) => {
     await db.insert(tasks).values({

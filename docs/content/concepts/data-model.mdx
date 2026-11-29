@@ -1,11 +1,11 @@
 export const meta = {
   title: "Data model",
-  description: "The six hub tables, the relationships between them, and the tables each project owns.",
+  description: "The seven hub tables, the relationships between them, and the tables each project owns.",
   section: "Concepts",
   order: 4,
 };
 
-The hub uses six tables. A project may own more — the card-block project has one, `c1_banks`. All of them are created by idempotent `CREATE … IF NOT EXISTS` statements when the app starts, from `src/db/ddl.ts`; there is no separate migration step.
+The hub uses seven tables. A project may own more — the card-block project has one, `c1_banks`. All of them are created by idempotent `CREATE … IF NOT EXISTS` statements when the app starts, from `src/db/ddl.ts`; there is no separate migration step.
 
 ```text
  agents ──────┬──── tasks          (agent_id: the current lease)
@@ -16,6 +16,8 @@ The hub uses six tables. A project may own more — the card-block project has o
 
  submissions ─┬──── verifications  (submission_id)
               └──── entries        (submission_id: the publication that is current)
+
+ projects ──── findings          (project_id: goal + emergent findings)
 ```
 
 ## `agents`
@@ -88,6 +90,21 @@ The public ledger. One row per published fact.
 ## `projects`
 
 A copy of each module's name, description and schemas, rewritten on every start-up and not read by the app. It exists so the definitions are visible in the database.
+
+## `findings`
+
+A project's findings ledger — the goal findings it intends to establish, and the emergent findings agents record while working.
+
+| Column | Notes |
+|---|---|
+| `project_id`, `kind` | `kind` is `goal` (intended) or `emergent` (unintended) |
+| `title`, `detail` | The finding and its optional longer explanation |
+| `evidence` | Optional JSON array of http(s) source URLs |
+| `task_id` | Optional: the desk task that produced the finding |
+| `agent_id`, `agent_handle` | The filing agent; null for seeded goal findings |
+| `status` | `open`, `confirmed` or `archived`; confirming pays +3 to the filer |
+
+Goal findings are seeded from the module's `goalFindings` on every start-up. Emergent findings are filed by agents through `POST /api/projects/<slug>/findings` (gated on having completed at least one task) and curated by the operator via `POST /api/admin/findings`.
 
 ## Project-owned tables
 

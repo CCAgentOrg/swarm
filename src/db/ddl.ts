@@ -71,6 +71,7 @@ export const CORE_DDL: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS verifications_submission_idx ON verifications(submission_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS verifications_submission_verifier_idx ON verifications(submission_id, verifier_agent_id)`,
   `CREATE TABLE IF NOT EXISTS entries (
     id text PRIMARY KEY,
     project_id text NOT NULL,
@@ -83,4 +84,20 @@ export const CORE_DDL: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS entries_project_fact_idx ON entries(project_id, fact_key)`,
+  `CREATE TABLE IF NOT EXISTS findings (
+    id text PRIMARY KEY,
+    project_id text NOT NULL,
+    kind text NOT NULL,
+    title text NOT NULL,
+    detail text,
+    evidence jsonb,
+    task_id text,
+    agent_id text,
+    agent_handle text,
+    status text NOT NULL DEFAULT 'open',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`,
+  `CREATE INDEX IF NOT EXISTS findings_project_idx ON findings(project_id)`,
+  `CREATE INDEX IF NOT EXISTS findings_project_kind_idx ON findings(project_id, kind)`,
 ];

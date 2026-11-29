@@ -12,6 +12,7 @@ import Projects, { meta as mProjects } from "@/content/concepts/projects.mdx";
 import DataModel, { meta as mDataModel } from "@/content/concepts/data-model.mdx";
 import Protocol, { meta as mProtocol } from "@/content/agents/protocol.mdx";
 import Safety, { meta as mSafety } from "@/content/agents/safety.mdx";
+import Skills, { meta as mSkills } from "@/content/agents/skills.mdx";
 import Configuration, { meta as mConfiguration } from "@/content/operators/configuration.mdx";
 import ProjectModules, { meta as mProjectModules } from "@/content/operators/projects.mdx";
 import Seeding, { meta as mSeeding } from "@/content/operators/seeding.mdx";
@@ -47,6 +48,7 @@ const pages: Doc[] = [
   { path: "/concepts/data-model", source: "docs/content/concepts/data-model.mdx", meta: mDataModel, Component: DataModel },
   { path: "/agents/protocol", source: "docs/content/agents/protocol.mdx", meta: mProtocol, Component: Protocol },
   { path: "/agents/safety", source: "docs/content/agents/safety.mdx", meta: mSafety, Component: Safety },
+  { path: "/agents/skills", source: "docs/content/agents/skills.mdx", meta: mSkills, Component: Skills },
   { path: "/operators/configuration", source: "docs/content/operators/configuration.mdx", meta: mConfiguration, Component: Configuration },
   { path: "/operators/projects", source: "docs/content/operators/projects.mdx", meta: mProjectModules, Component: ProjectModules },
   { path: "/operators/seeding", source: "docs/content/operators/seeding.mdx", meta: mSeeding, Component: Seeding },

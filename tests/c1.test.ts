@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { createTestDb } from "../src/db/client";
-import { entries, submissions, tasks } from "../src/db/schema";
+import { entries, findings, submissions, tasks } from "../src/db/schema";
 import { claimNext, submitTask } from "../src/core/desk";
 import { ensureProjects } from "../src/core/projects";
 import { c1Module, computeBankScores } from "../src/projects/c1";
@@ -11,7 +11,12 @@ import { mkAgent, hdfcPayload, HDFC_CITATION } from "./helpers";
 describe("C1: seeder + bank score", () => {
   it("seeds banks, populate tasks and legacy verification backlog (idempotent)", async () => {
     const db = await createTestDb();
-    await ensureProjects(db); // module DDL (c1_banks) + projects rows
+    await ensureProjects(db); // module DDL (c1_banks) + projects rows + goal findings
+    const goal = await db
+      .select()
+      .from(findings)
+      .where(and(eq(findings.projectId, "card-blocks"), eq(findings.kind, "goal")));
+    expect(goal.length).toBe(c1Module.goalFindings.length);
     const r1 = await c1Module.seed(db);
     const r2 = await c1Module.seed(db);
 

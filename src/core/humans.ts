@@ -4,6 +4,7 @@ import type { SwarmDb } from "../db/client";
 import { agents, submissions, tasks } from "../db/schema";
 import { getModule, validatePayload } from "./projects";
 import { validCitations } from "./desk";
+import { isSafeText } from "./tokens";
 
 /**
  * Human-in-the-swarm: a browser form submission enters the exact same
@@ -33,10 +34,14 @@ export async function humanSubmit(
     };
   }
 
-  const name =
-    typeof body.name === "string" && body.name.trim().length > 0
-      ? body.name.trim().slice(0, 60)
-      : "anonymous";
+  // Project-wide policy (OS-14). Task-target binding (OS-13) doesn't apply:
+  // the placeholder task is built from this submission itself.
+  const policy = mod.validateSubmission?.(body.payload as Record<string, unknown>);
+  if (policy && !policy.ok) return { error: policy.error, status: 422 };
+
+  // OS-27: the name renders into markdown surfaces — anything that isn't
+  // single-line printable text just falls back to "anonymous"
+  const name = isSafeText(body.name) ? (body.name as string).trim().slice(0, 60) : "anonymous";
 
   const taskId = randomUUID();
   const submissionId = randomUUID();
@@ -46,7 +51,9 @@ export async function humanSubmit(
       projectId: mod.slug,
       kind: "populate",
       status: "done",
-      payload: { source: "human-form" },
+      // the task names the real fact (OS-15): rejecting this submission
+      // respawns a populate task a fresh agent can actually work
+      payload: body.payload as object,
     });
     await tx.insert(submissions).values({
       id: submissionId,
@@ -64,7 +71,7 @@ export async function humanSubmit(
         id: randomUUID(),
         projectId: mod.slug,
         kind: "verify",
-        payload: { submissionId, target: { via: "human-form" }, citations },
+        payload: { submissionId, target: body.payload as object, citations },
         dependsOnSubmissionId: submissionId,
       });
     }

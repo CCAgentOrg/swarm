@@ -151,4 +151,31 @@ describe("desk: leases", () => {
       .where(and(eq(tasks.status, "open"), eq(tasks.kind, "verify")));
     expect(openVerify.length).toBe(0);
   });
+
+  it("skips verify tasks for submissions the agent holds a sibling lease on (OS-01)", async () => {
+    const db = await createTestDb();
+    const subId = randomUUID();
+    for (const sib of ["vt1", "vt2"]) {
+      await db.insert(tasks).values({
+        id: sib,
+        projectId: "card-blocks",
+        kind: "verify",
+        payload: { submissionId: subId },
+        dependsOnSubmissionId: subId,
+      });
+    }
+    const a1 = await mkAgent(db, "alpha");
+
+    const first = await claimNext(db, a1, { kind: "verify" });
+    expect(first!.id).toBe("vt1");
+    // sibling of the same submission is out of reach while the first is leased
+    expect(await claimNext(db, a1, { kind: "verify" })).toBeNull();
+
+    // after release (no verdict yet) verify tasks are claimable again —
+    // the released task requeues at the tail, so FIFO hands out the sibling
+    await releaseTask(db, a1, "vt1");
+    const again = await claimNext(db, a1, { kind: "verify" });
+    expect(again).not.toBeNull();
+    expect(again!.id).toBe("vt2");
+  });
 });
