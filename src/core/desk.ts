@@ -277,6 +277,13 @@ async function submitPopulate(
     );
   }
 
+  // Project-wide policy (OS-14) and task-target binding (OS-13): shape
+  // validation alone doesn't pin a submission to the registry or the task.
+  const policy = module.validateSubmission?.(body.payload as Record<string, unknown>);
+  if (policy && !policy.ok) throw new DeskError(422, "invalid_submission", policy.error);
+  const bound = module.bindSubmission?.(task.payload, body.payload as Record<string, unknown>);
+  if (bound && !bound.ok) throw new DeskError(422, "unbound_submission", bound.error);
+
   const submissionId = id();
   const submission: SubmissionRow = await db.transaction(async (tx) => {
     const inserted = await tx

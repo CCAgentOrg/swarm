@@ -209,6 +209,62 @@ describe("quorum: publish path", () => {
   });
 });
 
+describe("quorum: submission binding and registry (OS-13/OS-14)", () => {
+  it("rejects a submission that does not match its task's target (OS-13)", async () => {
+    const db = await createTestDb();
+    const a1 = await mkAgent(db, "author");
+    // task targets SBI atm-cum-debit, payload claims HDFC credit
+    await db.insert(tasks).values({
+      id: randomUUID(),
+      projectId: "card-blocks",
+      kind: "populate",
+      payload: { bankId: "sbi", country: "IN", cardType: "atm_cum_debit" },
+    });
+    const t = await claimNext(db, a1, { projectId: "card-blocks" });
+    await expect(
+      submitTask(db, a1, t!.id, { payload: hdfcPayload(), citations: HDFC_CITATION }),
+    ).rejects.toMatchObject({ status: 422, code: "unbound_submission" });
+  });
+
+  it("rejects submissions for banks outside the project registry (OS-14)", async () => {
+    const db = await createTestDb();
+    const a1 = await mkAgent(db, "author");
+    await db.insert(tasks).values({
+      id: randomUUID(),
+      projectId: "card-blocks",
+      kind: "populate",
+      payload: { bankId: "ghostbank", country: "IN", cardType: "credit" },
+    });
+    const t = await claimNext(db, a1, { projectId: "card-blocks" });
+    await expect(
+      submitTask(db, a1, t!.id, {
+        payload: {
+          bankId: "ghostbank",
+          country: "IN",
+          cardType: "credit",
+          methods: { tollFree: "1800-000-0000" },
+        },
+        citations: HDFC_CITATION,
+      }),
+    ).rejects.toMatchObject({ status: 422, code: "invalid_submission" });
+  });
+
+  it("applies registry membership to the human path too (OS-14)", async () => {
+    const db = await createTestDb();
+    const r = await humanSubmit(db, {
+      projectId: "card-blocks",
+      payload: {
+        bankId: "ghostbank",
+        country: "IN",
+        cardType: "credit",
+        methods: { tollFree: "1800-000-0000" },
+      },
+      citations: HDFC_CITATION,
+    });
+    expect(r).toMatchObject({ status: 422 });
+  });
+});
+
 describe("quorum: human submissions", () => {
   it("enters the same pipeline flagged source=human and publishes on quorum", async () => {
     const db = await createTestDb();
@@ -245,5 +301,27 @@ describe("quorum: human submissions", () => {
     await expect(
       humanSubmit(db, { projectId: "card-blocks", payload: hdfcPayload(), citations: [] }),
     ).resolves.toMatchObject({ status: 422 });
+  });
+
+  it("respawns a populate task that names the fact when a human submission is rejected (OS-15)", async () => {
+    const db = await createTestDb();
+    const payload = hdfcPayload({ email: "block@hdfcbank.example" });
+    await humanSubmit(db, {
+      projectId: "card-blocks",
+      payload,
+      citations: HDFC_CITATION,
+      name: "Srikanth",
+    });
+
+    const a2 = await mkAgent(db, "rejector");
+    const vt = await claimNext(db, a2, { kind: "verify" });
+    await submitTask(db, a2, vt!.id, { verdict: "reject", evidence: "bank page says otherwise" });
+
+    const respawned = await db
+      .select()
+      .from(tasks)
+      .where(and(eq(tasks.kind, "populate"), eq(tasks.status, "open")));
+    expect(respawned.length).toBe(1);
+    expect(respawned[0].payload).toMatchObject({ bankId: "hdfc", country: "IN", cardType: "credit" });
   });
 });

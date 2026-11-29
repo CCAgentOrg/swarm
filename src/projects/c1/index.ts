@@ -93,6 +93,48 @@ function c1PayloadAgrees(
   );
 }
 
+/**
+ * Registry membership (OS-14): only bank × country × card-type combinations
+ * the project actually covers may enter the ledger. Shape validation alone
+ * let `IN:ghostbank:credit` publish.
+ */
+function c1ValidateSubmission(payload: Record<string, unknown>) {
+  const { bankId, country, cardType } = payload as {
+    bankId: string;
+    country: string;
+    cardType: string;
+  };
+  const bank = C1_BANKS.find((b) => b.id === bankId);
+  if (!bank) {
+    return { ok: false as const, error: `unknown bankId "${bankId}" — the project registry does not list it` };
+  }
+  if (bank.country !== country) {
+    return { ok: false as const, error: `bank ${bankId} is registered under country ${bank.country}, not ${country}` };
+  }
+  if (!bank.cardTypes.includes(cardType)) {
+    return { ok: false as const, error: `bank ${bankId} does not list card type ${cardType}` };
+  }
+  return { ok: true as const };
+}
+
+/**
+ * Task-target binding (OS-13): a populate submission must address the fact
+ * its task asked for. Without this, a task for one bank accepted a payload
+ * for another and published under the wrong key.
+ */
+function c1BindSubmission(taskPayload: unknown, payload: Record<string, unknown>) {
+  const target = (taskPayload ?? {}) as Record<string, unknown>;
+  for (const field of ["bankId", "country", "cardType"] as const) {
+    if (target[field] !== undefined && compare("exact", target[field], payload[field]) === false) {
+      return {
+        ok: false as const,
+        error: `submission ${field} does not match the task target (${String(target[field])})`,
+      };
+    }
+  }
+  return { ok: true as const };
+}
+
 export const c1Module: ProjectModule = {
   slug: C1_SLUG,
   code: "C1",
@@ -121,6 +163,8 @@ export const c1Module: ProjectModule = {
   verifySchema: c1SubmissionSchema,
   comparators: c1Comparators,
   payloadAgrees: c1PayloadAgrees,
+  bindSubmission: c1BindSubmission,
+  validateSubmission: c1ValidateSubmission,
   identityKey,
   citationsRequired: 1,
   rubric: [

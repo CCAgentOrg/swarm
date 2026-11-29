@@ -33,6 +33,11 @@ export async function humanSubmit(
     };
   }
 
+  // Project-wide policy (OS-14). Task-target binding (OS-13) doesn't apply:
+  // the placeholder task is built from this submission itself.
+  const policy = mod.validateSubmission?.(body.payload as Record<string, unknown>);
+  if (policy && !policy.ok) return { error: policy.error, status: 422 };
+
   const name =
     typeof body.name === "string" && body.name.trim().length > 0
       ? body.name.trim().slice(0, 60)
@@ -46,7 +51,9 @@ export async function humanSubmit(
       projectId: mod.slug,
       kind: "populate",
       status: "done",
-      payload: { source: "human-form" },
+      // the task names the real fact (OS-15): rejecting this submission
+      // respawns a populate task a fresh agent can actually work
+      payload: body.payload as object,
     });
     await tx.insert(submissions).values({
       id: submissionId,
@@ -64,7 +71,7 @@ export async function humanSubmit(
         id: randomUUID(),
         projectId: mod.slug,
         kind: "verify",
-        payload: { submissionId, target: { via: "human-form" }, citations },
+        payload: { submissionId, target: body.payload as object, citations },
         dependsOnSubmissionId: submissionId,
       });
     }

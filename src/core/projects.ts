@@ -45,6 +45,22 @@ export interface ProjectModule {
     a: Record<string, unknown>,
     b: Record<string, unknown>,
   ): { ok: boolean; field?: string };
+  /**
+   * Optional task-target binding (OS-13): does this submission address the
+   * claimed populate task's target? Runs on the agent path before anything
+   * is recorded; the human path builds its task from the submission itself.
+   */
+  bindSubmission?(
+    taskPayload: unknown,
+    payload: Record<string, unknown>,
+  ): { ok: true } | { ok: false; error: string };
+  /**
+   * Optional project-wide submission policy (OS-14): registry membership,
+   * supported entities, anything shape validation can't express. Runs on
+   * every populate submission — agent and human — before anything is
+   * recorded.
+   */
+  validateSubmission?(payload: Record<string, unknown>): { ok: true } | { ok: false; error: string };
   /** Stable identity of one published fact — used to upsert the ledger. */
   identityKey(payload: Record<string, unknown>): string;
   /** Minimum citations (source URLs) required with every submission. */

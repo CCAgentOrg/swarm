@@ -12,7 +12,7 @@ import {
   FINDING_CONFIRM_POINTS,
 } from "../src/core/findings";
 import { c1Module } from "../src/projects/c1";
-import { mkAgent, hdfcPayload, HDFC_CITATION } from "./helpers";
+import { mkAgent, HDFC_CITATION } from "./helpers";
 
 /** mkAgent returns the id; fileFinding needs the full row. */
 async function agentRow(db: SwarmDb, id: string) {
@@ -52,9 +52,14 @@ describe("findings: goal (intended) + emergent (unintended)", () => {
       fileFinding(db, locked, "card-blocks", { title: "premature observation" }),
     ).rejects.toMatchObject({ status: 403, code: "findings_locked" });
 
-    // complete one populate task through the real desk flow
+    // complete one populate task through the real desk flow — the payload
+    // addresses whichever task the FIFO head hands out (OS-13 binding)
     const t = await claimNext(db, a1, { projectId: "card-blocks", kind: "populate" });
-    await submitTask(db, a1, t!.id, { payload: hdfcPayload(), citations: HDFC_CITATION });
+    const target = t!.payload as { bankId: string; country: string; cardType: string };
+    await submitTask(db, a1, t!.id, {
+      payload: { ...target, methods: { tollFree: "1800-258-3838" } },
+      citations: HDFC_CITATION,
+    });
 
     const { finding } = await fileFinding(db, await agentRow(db, a1), "card-blocks", {
       title: "Bank pages disagree on the RMN keyword casing",
