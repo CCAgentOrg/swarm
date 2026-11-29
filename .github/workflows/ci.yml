@@ -1,0 +1,71 @@
+# CI mirrors the local gate exactly: `npm run verify` is the contract.
+# PRs run the static gates (verify + docs); the HTTP e2e additionally runs on
+# every push to dev/main so the integration and promotion branches get the
+# full pipeline (lint + typecheck + tests + build + live simulate).
+name: ci
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+        working-directory: docs
+      - run: npm run verify
+        working-directory: docs
+
+  e2e:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Seed (file-backed PGlite, single process at a time)
+        env:
+          SWARM_PGDATA: ${{ runner.temp }}/swarm-e2e-pg
+        run: npm run seed
+      - name: Start hub and wait for readiness
+        env:
+          SWARM_PGDATA: ${{ runner.temp }}/swarm-e2e-pg
+        run: |
+          npm run start &
+          timeout 60 bash -c 'until curl -sf http://localhost:3000/api/live > /dev/null; do sleep 1; done'
+      - name: Drive the full agent flow
+        env:
+          SWARM_URL: http://localhost:3000
+        run: npm run simulate

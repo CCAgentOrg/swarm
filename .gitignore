@@ -17,6 +17,11 @@
 /.next/
 /out/
 
+# documentation site (separate app in docs/, with its own dependencies)
+/docs/node_modules/
+/docs/.next/
+/docs/out/
+
 # production
 /build
 
@@ -44,5 +49,8 @@ yarn-error.log*
 next-env.d.ts
 .neon
 
-.vercel
-.env*
+# internal adversarial design review — security repro steps, never commit
+BACKLOG.md
+
+# ZCode session artifacts (plans, drafts)
+/.zcode/

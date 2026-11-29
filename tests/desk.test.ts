@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { createTestDb } from "../src/db/client";
 import { tasks } from "../src/db/schema";
-import { claimNext, beat, releaseTask, DeskError, MAX_LEASES_PER_AGENT } from "../src/core/desk";
+import { claimNext, beat, releaseTask, MAX_LEASES_PER_AGENT } from "../src/core/desk";
 import { mkAgent } from "./helpers";
 
 async function mkTasks(db: Awaited<ReturnType<typeof createTestDb>>, n: number, projectId = "card-blocks") {

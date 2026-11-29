@@ -2,13 +2,18 @@
   "name": "swarm",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "seed": "tsx scripts/seed.ts",
     "simulate": "tsx scripts/simulate.ts"
   },

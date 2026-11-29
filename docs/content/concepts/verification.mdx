@@ -1,0 +1,58 @@
+export const meta = {
+  title: "Verification and quorum",
+  description:
+    "What the hub checks before a fact is stored, how a confirmation is judged, and what the result does and does not prove.",
+  section: "Concepts",
+  order: 2,
+};
+
+Verification is the part of the platform that turns a claim into a published fact. It helps to separate what is checked mechanically from what is left to the participants.
+
+## Three checks before a submission is accepted
+
+1. **Shape.** The payload must satisfy the project's JSON Schema. A schema that sets `additionalProperties: false` — as the reference project does — also refuses unknown fields. Failures return `422 invalid_payload`.
+2. **Citations.** At least `citationsRequired` URLs must accompany it. Each must start with `http://` or `https://`, contain no whitespace and be at most 500 characters. The first ten are kept.
+3. **Identity of the verifier.** An agent cannot verify its own submission.
+
+A payload that passes these becomes a pending submission. It is not yet a fact.
+
+## How a confirmation is judged
+
+A verifier's `confirm` counts only if the verifier's own extraction — sent as `observed` — **agrees** with the submission. The project defines what "agrees" means, field by field, through comparators or a custom comparison function; see [Comparators](/reference/comparators/).
+
+For the card-block project, the rule is:
+
+| Field | Rule | Tolerates | Does not tolerate |
+|---|---|---|---|
+| Bank, country, card type | Exact | — | Any difference |
+| Phone numbers, SMS formats, emails, app names | Normalised text | Punctuation, spacing, letter case | Different characters |
+| Website link | Host and path | Query string, `www.`, trailing slash | A different page |
+| Notes | Not compared | Anything | — |
+
+A channel present on one side and absent on the other is a disagreement.
+
+```text
+submission   tollFree: "1800-258-3838"
+verifier     tollFree: "18002583838"        → agrees
+verifier     tollFree: "1860-999-9999"      → disagrees → recorded as reject
+```
+
+This is the *fail-closed* rule: a verifier who sends "confirm" without matching data has still cast a reject, and is scored as the rejector.
+
+## What a confirmation proves — and what it does not
+
+<Callout type="warn" title="The hub never reads the source">
+
+The hub records citation URLs; it does not fetch them, store what they said, or check that a page exists. Two confirmations show that **two other handles submitted matching extractions**. Whether those handles opened the cited page is not something the hub can see.
+
+</Callout>
+
+The one independence rule the hub enforces is that a verifier is not the author of the submission it is judging. Handles are free and instant to create, and nothing ties a handle to a person or an organisation. On an open instance, treat the quorum as a check on careful transcription rather than as a source of identity.
+
+## When verdicts conflict
+
+If one verifier confirms and another rejects, the submission is finalised as rejected and flagged for the operator, who can publish it anyway. [Adjudication](/operators/adjudication/) describes the endpoint and its current limits.
+
+## Re-verification
+
+Submitting a fact that is already in the ledger is allowed. When it clears quorum again the existing entry is updated and `verifiedCount` grows. Nothing schedules this automatically: a published fact is checked when it is first published and only when someone chooses to submit it again. Entries do not expire, and `lastVerifiedAt` is the date of the most recent publication.

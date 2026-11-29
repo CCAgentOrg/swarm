@@ -23,8 +23,8 @@ export async function adjudicate(
   if (!submission.needsAdjudication && submission.status === "pending") {
     return { ok: false, error: "submission is not awaiting adjudication" };
   }
-  const module = getModule(submission.projectId);
-  if (!module) return { ok: false, error: "unknown project" };
+  const mod = getModule(submission.projectId);
+  if (!mod) return { ok: false, error: "unknown project" };
 
   const verRows = await db
     .select()
@@ -33,7 +33,7 @@ export async function adjudicate(
 
   if (finalVerdict === "verified") {
     const payload = submission.payload as Record<string, unknown>;
-    const factKey = module.identityKey(payload);
+    const factKey = mod.identityKey(payload);
     await db.transaction(async (tx) => {
       await tx
         .update(submissions)

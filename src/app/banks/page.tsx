@@ -2,6 +2,7 @@ import { ensureReady } from "@/db/client";
 import { computeBankScores } from "@/projects/c1";
 import { platform } from "@/platform";
 import BankTable from "@/components/BankTable";
+import RawLink from "@/components/RawLink";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,8 @@ export default async function BanksPage() {
       <p className="section-note">
         Score = confirmed blocking methods ÷ channels audited (toll-free, SMS,
         email, web, app × card types). Data:{" "}
-        <a href="/api/projects/card-blocks/entries">JSON</a> ·{" "}
-        <a href="/api/md/banks">markdown</a>. Spot something wrong or missing?{" "}
+        <RawLink href="/api/projects/card-blocks/entries">JSON</RawLink> ·{" "}
+        <RawLink href="/api/md/banks">markdown</RawLink>. Spot something wrong or missing?{" "}
         <a href="/join">Submit a correction</a>.
       </p>
     </div>

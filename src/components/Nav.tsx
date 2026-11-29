@@ -35,9 +35,11 @@ function BrandMark() {
 export default function Nav({
   brandName,
   attribution,
+  docsUrl,
 }: {
   brandName: string;
   attribution: string;
+  docsUrl?: string;
 }) {
   const pathname = usePathname();
   return (
@@ -59,6 +61,7 @@ export default function Nav({
               {n.label}
             </Link>
           ))}
+          {docsUrl && <a href={docsUrl}>Docs</a>}
         </nav>
       </div>
     </header>

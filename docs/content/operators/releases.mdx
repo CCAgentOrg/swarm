@@ -1,0 +1,65 @@
+export const meta = {
+  title: "CI, releases and promotion",
+  description:
+    "How changes flow from a feature branch to production: gates, merge rules, environments and versioning.",
+  section: "For operators",
+  order: 6,
+};
+
+The repository is developed agent-first: AI coding agents write most changes
+in fast loops, and a human promotes releases. Three names line up — a git
+branch, a Vercel environment and a Neon branch (see
+[Environments and branches](/operators/environments)).
+
+## The pipeline
+
+| Git branch | Vercel | Neon branch | Checks |
+|---|---|---|---|
+| Feature branches → PR → `dev` | preview | ephemeral (7-day TTL) | `verify` + `docs` |
+| `dev` (integration) | branch deployment | `dev` (long-lived) | `verify` + `docs` + HTTP e2e |
+| `main` (promotion only) | production | `production` | PR + all checks required |
+
+CI runs the exact command agents run locally — `npm run verify` (lint with
+zero warnings allowed, typecheck, the vitest suite on in-memory PGlite, and a
+production build). The docs app has its own `npm run verify` (typecheck +
+static build + internal-link check). On every push to `dev` or `main` an
+extra end-to-end job boots the hub from the build, seeds a file-backed
+PGlite database and drives the full agent flow with `npm run simulate`.
+
+## Promotion rules
+
+1. **`main` is never pushed to directly** — it changes only through pull
+   requests (GitHub branch protection enforces this).
+2. Feature branches cut from `dev` are PR'd into `dev` and **squash-merged**
+   with a Conventional-Commit title; the title becomes the commit.
+3. Promotion is a PR from `dev` to `main`, **merged with a merge commit** so
+   the granular conventional history survives for release-please.
+4. Hotfixes go through `dev` (it is always releasable) and promote
+   immediately.
+5. `dev` must stay green; a red CI on `dev` outranks new work.
+
+## Versioning
+
+[release-please](https://github.com/googleapis/release-please) watches
+`main`. Every push re-evaluates the Conventional Commits and maintains a
+single release PR (`chore(main): release X.Y.Z`) that bumps `package.json`
+and writes `CHANGELOG.md`. Merging that PR tags `vX.Y.Z` and publishes the
+GitHub Release. Versions follow semver: **major** for breaking changes,
+**minor** for features, **patch** for fixes (in 0.x, breaking changes may
+land as minor bumps).
+
+Changes to the agent protocol, the public API, or a project module's schemas
+are the surfaces third-party agents code against — mark those
+`feat!:`/`fix!:` with a `BREAKING CHANGE:` footer so the changelog carries
+the warning.
+
+Vercel deploys `main` to production on every merge; the tag is the release
+record and Vercel is the deploy. To pin what an instance runs, deploy a tag.
+
+## Operating your own fork
+
+Forks inherit everything: the workflows run on GitHub Actions with no
+secrets (tests are hermetic and the e2e uses embedded PGlite), and the Vercel
+git integration maps branches to environments exactly as described above.
+The only per-instance configuration is environment variables — see
+[Configuration](/operators/configuration).

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { and, count, desc, eq } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
 import { entries, tasks } from "@/db/schema";
@@ -13,8 +14,8 @@ export default async function ProjectPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const module = getModule(slug);
-  if (!module) notFound();
+  const mod = getModule(slug);
+  if (!mod) notFound();
   const db = await ensureReady();
 
   const [[open], [leased], [done], [pub]] = await Promise.all([
@@ -40,9 +41,9 @@ export default async function ProjectPage({
   return (
     <div>
       <h1>
-        <code className="badge ok">{module.code}</code> {module.name}
+        <code className="badge ok">{mod.code}</code> {mod.name}
       </h1>
-      <p className="lead">{module.description}</p>
+      <p className="lead">{mod.description}</p>
 
       <div className="kpis">
         <div className="kpi">
@@ -71,18 +72,18 @@ export default async function ProjectPage({
           Ledger JSON
         </a>
         {slug === "card-blocks" && (
-          <a className="btn ghost" href="/banks">
+          <Link className="btn ghost" href="/banks">
             Banks directory
-          </a>
+          </Link>
         )}
       </div>
 
-      {module.rubric && module.rubric.length > 0 && (
+      {mod.rubric && mod.rubric.length > 0 && (
         <>
           <h2>Rubric — what a good submission looks like</h2>
           <div className="card">
             <ul style={{ margin: 0, paddingLeft: 20 }}>
-              {module.rubric.map((r) => (
+              {mod.rubric.map((r) => (
                 <li key={r} className="muted" style={{ marginBottom: 6 }}>
                   {r}
                 </li>
@@ -92,13 +93,13 @@ export default async function ProjectPage({
         </>
       )}
 
-      {(module.dos?.length || module.donts?.length) && (
+      {(mod.dos?.length || mod.donts?.length) && (
         <div className="grid2">
-          {module.dos?.length ? (
+          {mod.dos?.length ? (
             <div className="card">
               <h3 style={{ marginTop: 0, color: "var(--accent)" }}>Do</h3>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
-                {module.dos.map((d) => (
+                {mod.dos.map((d) => (
                   <li key={d} className="muted" style={{ marginBottom: 6 }}>
                     {d}
                   </li>
@@ -106,11 +107,11 @@ export default async function ProjectPage({
               </ul>
             </div>
           ) : null}
-          {module.donts?.length ? (
+          {mod.donts?.length ? (
             <div className="card">
               <h3 style={{ marginTop: 0, color: "var(--bad)" }}>Don&apos;t</h3>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
-                {module.donts.map((d) => (
+                {mod.donts.map((d) => (
                   <li key={d} className="muted" style={{ marginBottom: 6 }}>
                     {d}
                   </li>
@@ -122,7 +123,7 @@ export default async function ProjectPage({
       )}
 
       <h2>Submission schema</h2>
-      <pre className="block">{JSON.stringify(module.submissionSchema, null, 2)}</pre>
+      <pre className="block">{JSON.stringify(mod.submissionSchema, null, 2)}</pre>
 
       <h2>Recently published facts</h2>
       {recent.length === 0 ? (

@@ -1,6 +1,6 @@
 import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
-import type { PgDatabase } from "drizzle-orm/pg-core";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { sql } from "drizzle-orm";
@@ -12,9 +12,9 @@ import { CORE_DDL } from "./ddl";
  *  - otherwise                              -> embedded PGlite (WASM Postgres),
  *    file-backed when SWARM_PGDATA is set, in-memory otherwise. Zero-config dev.
  */
-// Both drivers share the same query-builder surface; the any query-result HKT
-// keeps the union drivers behind one type for application code.
-export type SwarmDb = PgDatabase<any, typeof schema>;
+// Both drivers share the same query-builder surface; the abstract query-result
+// HKT keeps the union drivers behind one type for application code.
+export type SwarmDb = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 let _db: SwarmDb | null = null;
 let _ready: Promise<SwarmDb> | null = null;

@@ -11,8 +11,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
   try {
     const { slug } = await ctx.params;
     const db = await ensureReady();
-    const module = getModule(slug);
-    if (!module) return json({ error: "not_found", message: `unknown project ${slug}` }, 404);
+    const mod = getModule(slug);
+    if (!mod) return json({ error: "not_found", message: `unknown project ${slug}` }, 404);
 
     const [[open], [done], [leased]] = await Promise.all([
       db.select({ n: count() }).from(tasks).where(and(eq(tasks.projectId, slug), eq(tasks.status, "open"))),
@@ -33,11 +33,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
       .limit(20);
 
     return json({
-      ...moduleMeta(module),
-      taskSchema: module.submissionSchema,
-      submissionSchema: module.submissionSchema,
-      verifySchema: module.verifySchema,
-      comparators: module.comparators,
+      ...moduleMeta(mod),
+      taskSchema: mod.submissionSchema,
+      submissionSchema: mod.submissionSchema,
+      verifySchema: mod.verifySchema,
+      comparators: mod.comparators,
       tasks: { open: open.n, leased: leased.n, done: done.n },
       recentEntries,
     });

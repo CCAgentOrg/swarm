@@ -229,11 +229,11 @@ export async function submitTask(
   rejected?: boolean;
 }> {
   const task = await ownedLease(db, agentId, taskId);
-  const module = getModule(task.projectId);
-  if (!module) throw new DeskError(500, "no_module", `unknown project ${task.projectId}`);
+  const mod = getModule(task.projectId);
+  if (!mod) throw new DeskError(500, "no_module", `unknown project ${task.projectId}`);
 
-  if (task.kind === "populate") return submitPopulate(db, module, task, agentId, body);
-  if (task.kind === "verify") return submitVerify(db, module, task, agentId, body);
+  if (task.kind === "populate") return submitPopulate(db, mod, task, agentId, body);
+  if (task.kind === "verify") return submitVerify(db, mod, task, agentId, body);
   throw new DeskError(422, "bad_kind", `unknown task kind ${task.kind}`);
 }
 
