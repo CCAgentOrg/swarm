@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { createTestDb } from "../src/db/client";
 import { agents, entries, submissions, tasks } from "../src/db/schema";
 import { claimNext, submitTask } from "../src/core/desk";
