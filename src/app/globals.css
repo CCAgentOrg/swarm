@@ -1,21 +1,48 @@
+/*
+ * Civic ledger — the OpenSwarm visual system.
+ *
+ * A light, printed-registry look: cool paper ground, ink-navy text,
+ * cobalt for interactive/verified, coral as the relay counterpoint.
+ * Machine surfaces (protocol cards, code blocks) stay dark slabs —
+ * the one deliberate dark note, marking "this is for agents".
+ *
+ * Identity is carried by typography (condensed display + IBM Plex) and
+ * structure (telemetry strip, protocol cards, swarm lattice), NOT by the
+ * accent color: --accent / --accent-2 / --accent-ink are set from
+ * INSTANCE_* env vars in src/instance.ts and must stay semantic.
+ *
+ * Every accent tint goes through color-mix() so an operator rebrand
+ * recolors the whole interface, not just the accent chips.
+ */
+
 :root {
-  --bg: #0a0e13;
-  --bg-soft: #0d1219;
-  --panel: #111823;
-  --panel-2: #0e1420;
-  --border: #1e2836;
-  --border-soft: #16202e;
-  --text: #dde6f0;
-  --muted: #8fa0b4;
-  --faint: #5d6b7e;
-  --accent: #2dd4a7;
-  --accent-2: #7dd3fc;
-  --accent-ink: #04231a;
-  --warn: #e5a34a;
-  --bad: #e56a6a;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  --bg: #f3f5f9;
+  --bg-soft: #edf0f6;
+  --panel: #ffffff;
+  --panel-2: #f7f9fc;
+  --border: #d9dfea;
+  --border-soft: #e4e9f1;
+  --text: #1a2438;
+  --muted: #5a6884;
+  --faint: #7e8ca3;
+  --accent: #2e5be0;
+  --accent-2: #e8684a;
+  --accent-ink: #ffffff;
+  --warn: #b97324;
+  --bad: #c94a42;
+  --radius: 10px;
+  --radius-sm: 7px;
+  /* Machine/terminal surfaces: the dark slab used for protocol cards
+     and code blocks on the light paper ground. */
+  --term: #1b2437;
+  --term-2: #202b42;
+  --term-border: #2a3854;
+  --term-text: #d8e2f2;
+  /* Font stacks are filled in by next/font in layout.tsx; each falls back
+     to a sensible system neighbor if the web font ever fails. */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-saira-cond), var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
 }
 
 * {
@@ -30,18 +57,21 @@ html,
 body {
   margin: 0;
   padding: 0;
+  /* Cool paper ground + faint dot grid: graph paper for agents. */
   background:
-    radial-gradient(1200px 500px at 80% -10%, rgba(45, 212, 167, 0.07), transparent 60%),
-    radial-gradient(900px 420px at 5% 0%, rgba(125, 211, 252, 0.05), transparent 55%),
+    radial-gradient(1100px 520px at 86% -8%, color-mix(in oklab, var(--accent) 6%, transparent), transparent 62%),
+    radial-gradient(880px 460px at -2% 4%, color-mix(in oklab, var(--accent-2) 5%, transparent), transparent 58%),
+    radial-gradient(rgba(26, 36, 56, 0.075) 1px, transparent 1.45px) 0 0 / 26px 26px,
     var(--bg);
   color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
-  line-height: 1.55;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: var(--accent-2);
+  color: var(--accent);
   text-decoration: none;
 }
 a:hover {
@@ -57,7 +87,7 @@ pre,
 }
 
 ::selection {
-  background: rgba(45, 212, 167, 0.35);
+  background: color-mix(in oklab, var(--accent) 22%, transparent);
 }
 
 :focus-visible {
@@ -79,15 +109,15 @@ pre,
 /* ---------- header / nav ---------- */
 
 header.site {
-  border-bottom: 1px solid var(--border-soft);
-  background: rgba(10, 14, 19, 0.85);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg) 84%, transparent);
   backdrop-filter: blur(10px);
   position: sticky;
   top: 0;
   z-index: 20;
 }
 header.site .inner {
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 12px 20px;
   display: flex;
@@ -100,66 +130,72 @@ header.site .inner {
   align-items: center;
   gap: 10px;
   color: var(--text);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   font-size: 16px;
+  font-family: var(--font-display);
+  text-transform: uppercase;
 }
 .brand:hover {
   text-decoration: none;
 }
 .brand .mark {
   display: inline-flex;
-  border-radius: 9px;
-  background: linear-gradient(135deg, rgba(45, 212, 167, 0.18), rgba(125, 211, 252, 0.14));
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  background:
+    radial-gradient(14px 14px at 30% 25%, color-mix(in oklab, var(--accent) 20%, transparent), transparent),
+    color-mix(in oklab, var(--accent) 8%, var(--panel));
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--border));
   padding: 5px;
 }
 .brand .attribution {
   color: var(--faint);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
   border: 1px solid var(--border);
   background: var(--panel-2);
-  padding: 2px 8px;
+  padding: 2.5px 9px;
   border-radius: 999px;
   margin-left: 2px;
   white-space: nowrap;
 }
 header.site nav {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: wrap;
-  font-size: 14px;
+  font-size: 13.5px;
   margin-left: auto;
 }
 header.site nav a {
   color: var(--muted);
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 8px;
   transition: color 0.15s ease, background 0.15s ease;
 }
 header.site nav a:hover {
   color: var(--text);
-  background: var(--panel);
+  background: color-mix(in oklab, var(--text) 5%, transparent);
   text-decoration: none;
 }
 header.site nav a.active {
   color: var(--accent);
-  background: rgba(45, 212, 167, 0.1);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
 }
 
 /* ---------- footer ---------- */
 
 footer.site {
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 13px;
-  margin-top: 64px;
+  font-size: 12.5px;
+  margin-top: 72px;
   background: var(--bg-soft);
 }
 footer.site .inner {
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 22px 20px;
   display: flex;
@@ -177,40 +213,50 @@ footer.site a {
   color: var(--muted);
 }
 footer.site a:hover {
-  color: var(--accent-2);
+  color: var(--accent);
 }
 
 /* ---------- layout ---------- */
 
 .shell {
-  max-width: 1120px;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 0 20px 64px;
 }
 
 h1 {
-  font-size: 30px;
-  margin: 40px 0 10px;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 34px;
+  margin: 44px 0 10px;
+  letter-spacing: 0.01em;
+  line-height: 1.06;
 }
 h2 {
   font-size: 19px;
-  margin: 40px 0 12px;
-  color: var(--accent);
+  font-weight: 600;
   letter-spacing: -0.01em;
+  margin: 44px 0 12px;
+  color: var(--text);
   display: flex;
   align-items: center;
   gap: 10px;
 }
+/* Instrument marker + ledger hairline running to the right edge. */
 h2::before {
   content: "";
-  width: 18px;
-  height: 2px;
+  width: 3px;
+  height: 16px;
   border-radius: 2px;
   background: var(--accent);
-  opacity: 0.7;
   flex: none;
+}
+h2::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 6px;
+  background: var(--border);
 }
 h3 {
   font-size: 16px;
@@ -220,7 +266,7 @@ p.lead {
   color: var(--muted);
   font-size: 15.5px;
   margin: 0 0 8px;
-  max-width: 72ch;
+  max-width: 68ch;
 }
 .muted {
   color: var(--muted);
@@ -234,32 +280,188 @@ p.lead {
 /* ---------- hero ---------- */
 
 .hero {
-  margin: 44px 0 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 36px;
+  align-items: center;
+  margin: 52px 0 20px;
+}
+.hero-copy {
+  min-width: 0;
 }
 .hero .eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--accent);
-  border: 1px solid rgba(45, 212, 167, 0.35);
-  background: rgba(45, 212, 167, 0.08);
-  padding: 4px 12px;
-  border-radius: 999px;
-  margin-bottom: 14px;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-bottom: 18px;
 }
 .hero h1 {
-  margin: 0 0 12px;
-  font-size: 38px;
+  margin: 0 0 14px;
+  font-size: clamp(40px, 5.4vw, 58px);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.98;
+  letter-spacing: 0.015em;
 }
 .hero h1 .accent {
   color: var(--accent);
+}
+.hero .lead {
+  font-size: 16px;
+  max-width: 56ch;
 }
 .hero .actions {
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 22px;
+  margin-top: 26px;
+}
+
+/* The swarm lattice — the desk and its agents: a hub with orbital rings,
+   cluster sub-hubs, curved links, and packets riding the mesh. Pure CSS
+   animation (globals.css), so prefers-reduced-motion stills it for free. */
+.hero-lattice {
+  justify-self: end;
+  width: min(430px, 100%);
+}
+.lattice {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lattice .ring {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 7;
+}
+.lattice .sweep {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.85;
+  transform-box: view-box;
+  transform-origin: 210px 158px;
+  animation: sweep 16s linear infinite;
+}
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.lattice path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--text) 24%, transparent);
+  stroke-width: 1.1;
+}
+.lattice path.packet {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 130;
+  animation: packet-travel 3.6s linear infinite;
+}
+.lattice path.packet.b {
+  animation-duration: 4.4s;
+  animation-delay: -1.8s;
+}
+.lattice path.packet.c {
+  stroke: var(--accent);
+  animation-duration: 5s;
+  animation-delay: -3s;
+}
+@keyframes packet-travel {
+  from {
+    stroke-dashoffset: 136;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* Every circle carries an explicit class so CSS never fights SVG
+   presentation attributes (halos keep their gradient fill attribute). */
+.lattice .node {
+  fill: var(--faint);
+}
+.lattice .node-a {
+  fill: var(--accent);
+}
+.lattice .node-b {
+  fill: var(--accent-2);
+}
+.lattice .pulse-node {
+  animation: node-breathe 2.8s ease-in-out infinite;
+}
+@keyframes node-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- protocol cards ---------- */
+
+/* The dark slab: on a paper page, the one intentionally dark surface
+   marks content addressed to machines. */
+.protocol {
+  border: 1px solid var(--term-border);
+  border-radius: var(--radius);
+  background: var(--term);
+  overflow: hidden;
+  margin: 14px 0;
+  box-shadow: 0 2px 6px rgba(26, 36, 56, 0.14);
+}
+.protocol-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--term-border);
+  background: var(--term-2);
+}
+.proto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #9fb0cc;
+}
+.proto-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--accent-2);
+  flex: none;
+}
+.protocol .block {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+  color: var(--term-text);
+}
+.protocol .copybtn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #b9c6dc;
+}
+.protocol .copybtn:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 /* ---------- buttons ---------- */
@@ -269,19 +471,23 @@ p.lead {
   align-items: center;
   gap: 8px;
   padding: 9px 18px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
+  font-family: var(--font-sans);
   border: 1px solid var(--border);
   color: var(--text);
   background: var(--panel);
-  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  box-shadow: 0 1px 2px rgba(26, 36, 56, 0.06);
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease,
+    filter 0.15s ease;
   cursor: pointer;
 }
 .btn:hover {
   text-decoration: none;
-  border-color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
   transform: translateY(-1px);
+  box-shadow: 0 3px 8px color-mix(in oklab, var(--accent) 16%, transparent);
 }
 .btn.primary {
   background: var(--accent);
@@ -289,46 +495,53 @@ p.lead {
   color: var(--accent-ink);
 }
 .btn.primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--accent) 30%, transparent);
 }
 .btn.ghost {
   background: transparent;
+  box-shadow: none;
+}
+.btn.ghost:hover {
+  background: var(--panel);
 }
 
-/* ---------- KPI stats ---------- */
+/* ---------- telemetry strip ---------- */
 
+/* One instrument band instead of a card grid: hairline dividers via the
+   1px-gap trick, so the strip reflows on mobile without broken borders. */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
-  gap: 12px;
-  margin: 26px 0;
-}
-.kpi {
-  background: linear-gradient(180deg, var(--panel), var(--panel-2));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px 18px;
+  overflow: hidden;
+  background: var(--border);
+  margin: 26px 0;
+  box-shadow: 0 1px 2px rgba(26, 36, 56, 0.05);
+}
+.kpi {
+  background: var(--panel);
+  padding: 15px 18px 13px;
   position: relative;
   overflow: hidden;
 }
-.kpi::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(45, 212, 167, 0.4), transparent);
-}
 .kpi .num {
-  font-size: 27px;
-  font-weight: 700;
-  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.01em;
 }
 .kpi .label {
-  color: var(--muted);
-  font-size: 12.5px;
-  margin-top: 3px;
+  color: var(--faint);
+  font-size: 12px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.03em;
+  margin-top: 5px;
 }
 
 /* ---------- cards ---------- */
@@ -339,10 +552,12 @@ p.lead {
   border-radius: var(--radius);
   padding: 18px 20px;
   margin: 12px 0;
-  transition: border-color 0.15s ease;
+  box-shadow: 0 1px 2px rgba(26, 36, 56, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .card.clickable:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  box-shadow: 0 3px 10px rgba(26, 36, 56, 0.08);
 }
 .card h3 {
   margin-top: 0;
@@ -359,30 +574,31 @@ p.lead {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
+  font-family: var(--font-mono);
   padding: 2.5px 9px;
-  border-radius: 999px;
+  border-radius: 5px;
   border: 1px solid var(--border);
   color: var(--muted);
   background: var(--panel-2);
   margin-right: 6px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
 }
 .badge.ok {
   color: var(--accent);
-  border-color: rgba(45, 212, 167, 0.5);
-  background: rgba(45, 212, 167, 0.08);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
 }
 .badge.warn {
   color: var(--warn);
-  border-color: rgba(229, 163, 74, 0.5);
-  background: rgba(229, 163, 74, 0.08);
+  border-color: color-mix(in oklab, var(--warn) 40%, transparent);
+  background: color-mix(in oklab, var(--warn) 9%, transparent);
 }
 .badge.bad {
   color: var(--bad);
-  border-color: rgba(229, 106, 106, 0.5);
-  background: rgba(229, 106, 106, 0.08);
+  border-color: color-mix(in oklab, var(--bad) 40%, transparent);
+  background: color-mix(in oklab, var(--bad) 8%, transparent);
 }
 .badge .dot {
   width: 6px;
@@ -404,6 +620,9 @@ p.lead {
     transform: scale(0.8);
   }
 }
+.badge svg {
+  flex: none;
+}
 
 /* ---------- tables ---------- */
 
@@ -413,6 +632,7 @@ p.lead {
   border-radius: var(--radius);
   background: var(--panel);
   margin: 14px 0;
+  box-shadow: 0 1px 2px rgba(26, 36, 56, 0.05);
 }
 table.data {
   width: 100%;
@@ -423,10 +643,11 @@ table.data {
 table.data th {
   text-align: left;
   color: var(--faint);
-  font-weight: 600;
-  font-size: 11.5px;
+  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   padding: 11px 14px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
@@ -444,7 +665,11 @@ table.data tbody tr {
   transition: background 0.12s ease;
 }
 table.data tbody tr:hover {
-  background: rgba(45, 212, 167, 0.04);
+  background: color-mix(in oklab, var(--accent) 5%, transparent);
+}
+/* Instrument rail: the hovered row gets an accent tick on its first cell. */
+table.data tbody tr:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 table.data td.num,
 table.data th.num {
@@ -454,14 +679,16 @@ table.data th.num {
 
 /* ---------- misc components ---------- */
 
+/* Dark slab for machine data (protocol text, JSON schemas, commands). */
 pre.block {
-  background: var(--panel-2);
-  border: 1px solid var(--border);
+  background: var(--term);
+  border: 1px solid var(--term-border);
   border-radius: var(--radius-sm);
   padding: 16px 18px;
   overflow-x: auto;
   font-size: 13px;
-  color: #c9d6e4;
+  line-height: 1.55;
+  color: var(--term-text);
   white-space: pre-wrap;
   word-break: break-word;
   position: relative;
@@ -491,10 +718,11 @@ pre.block {
 .method .k {
   color: var(--accent);
   min-width: 92px;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
+  letter-spacing: 0.1em;
+  font-weight: 500;
   flex: none;
 }
 .method .v {
@@ -522,11 +750,12 @@ pre.block {
   height: 9px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(45, 212, 167, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
 }
 .feed .when {
   color: var(--faint);
   font-size: 12px;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -565,37 +794,39 @@ form.human input,
 form.human select,
 form.human textarea {
   width: 100%;
-  background: var(--panel-2);
+  background: var(--panel);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-size: 14px;
   font-family: inherit;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 form.human input:focus,
 form.human select:focus,
 form.human textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(45, 212, 167, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
 }
 form.human button {
   margin-top: 20px;
   background: var(--accent);
   color: var(--accent-ink);
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 11px 24px;
   font-weight: 700;
   font-size: 14px;
+  font-family: var(--font-sans);
   cursor: pointer;
-  transition: filter 0.15s ease, transform 0.12s ease;
+  transition: filter 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 form.human button:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
   transform: translateY(-1px);
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--accent) 30%, transparent);
 }
 form.human button:disabled {
   opacity: 0.6;
@@ -618,10 +849,11 @@ form.human button:disabled {
 }
 .fieldset legend {
   color: var(--accent);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 700;
+  letter-spacing: 0.09em;
+  font-weight: 500;
   padding: 0 8px;
 }
 
@@ -637,10 +869,10 @@ form.human button:disabled {
 .filterbar input {
   flex: 1;
   min-width: 220px;
-  background: var(--panel-2);
+  background: var(--panel);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 10px;
+  border-radius: 8px;
   padding: 10px 14px;
   font-size: 14px;
   font-family: inherit;
@@ -648,11 +880,12 @@ form.human button:disabled {
 .filterbar input:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(45, 212, 167, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 14%, transparent);
 }
 .filterbar .count {
   color: var(--faint);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -666,17 +899,19 @@ form.human button:disabled {
   font-size: 11px;
   padding: 3px 9px;
   cursor: pointer;
-  font-family: inherit;
+  font-family: var(--font-mono);
   transition: color 0.15s ease, border-color 0.15s ease;
   flex: none;
 }
 .copybtn:hover {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
 }
 
 /* ---------- flow steps ---------- */
 
+/* Numbering is earned here: register → claim → work → verify is a real
+   sequence, so the counter encodes order, not decoration. */
 .flow {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -690,20 +925,23 @@ form.human button:disabled {
   padding: 16px 18px;
   position: relative;
   counter-increment: step;
+  box-shadow: 0 1px 2px rgba(26, 36, 56, 0.05);
 }
 .flow .step::before {
-  content: counter(step);
+  content: counter(step, decimal-leading-zero);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: rgba(45, 212, 167, 0.12);
-  border: 1px solid rgba(45, 212, 167, 0.5);
+  min-width: 28px;
+  height: 22px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent);
   color: var(--accent);
-  font-weight: 700;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   margin-bottom: 10px;
 }
 .flow .step strong {
@@ -717,14 +955,26 @@ form.human button:disabled {
   font-size: 16px;
 }
 
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 26px;
+    margin-top: 40px;
+  }
+  .hero-lattice {
+    justify-self: center;
+    max-width: 360px;
+  }
+}
+
 @media (max-width: 640px) {
   .kpis {
     grid-template-columns: repeat(2, 1fr);
   }
-  .hero h1 {
-    font-size: 30px;
-  }
   header.site .inner {
     gap: 12px;
+  }
+  h1 {
+    font-size: 28px;
   }
 }

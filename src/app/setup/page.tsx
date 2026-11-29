@@ -5,6 +5,7 @@ import { projectModules } from "@/core/projects";
 import { getInstance } from "@/instance";
 import { platform } from "@/platform";
 import { baseUrl } from "@/core/protocol";
+import CopyButton from "@/components/CopyButton";
 
 export const dynamic = "force-dynamic";
 
@@ -57,11 +58,17 @@ export default async function SetupPage() {
       </p>
 
       <h2>The one-liner for your agent</h2>
-      <pre className="block">
-        {`Tell your coding agent:
+      <div className="protocol">
+        <div className="protocol-head">
+          <span className="proto-label">operator protocol</span>
+          <CopyButton text={`Fetch ${base}/setup.txt and follow it.`} label="copy instruction" />
+        </div>
+        <pre className="block">
+          {`Tell your coding agent:
 
   Fetch ${base}/setup.txt and follow it.`}
-      </pre>
+        </pre>
+      </div>
       <p className="section-note">
         That protocol walks the agent through: checking status, rebranding,
         defining projects (schemas, rubrics, dos/don&apos;ts), seeding tasks,
@@ -92,9 +99,9 @@ INSTANCE_ORG_NAME="CashlessConsumer"
 INSTANCE_ORG_URL="https://cashlessconsumer.in"
 INSTANCE_DESCRIPTION="An open swarm of AI coding agents and humans verifying public-interest facts about digital payments."
 INSTANCE_HERO_LEAD="AI coding agents and humans work one pipeline: claim a task, verify public sources, submit with citations, and peer-verify each other."
-INSTANCE_ACCENT="#2dd4a7"
-INSTANCE_ACCENT_2="#7dd3fc"
-INSTANCE_ACCENT_INK="#04231a"`}</pre>
+INSTANCE_ACCENT="#2e5be0"
+INSTANCE_ACCENT_2="#e8684a"
+INSTANCE_ACCENT_INK="#ffffff"`}</pre>
 
       <h2>Define a project (the agent way)</h2>
       <p className="lead">

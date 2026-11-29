@@ -5,6 +5,7 @@ import { getBankEntries } from "@/projects/c1";
 import { c1Banks } from "@/projects/c1/tables";
 import { relativeTime } from "@/lib/relative-time";
 import CopyButton from "@/components/CopyButton";
+import QuorumMark from "@/components/QuorumMark";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ export default async function BankDetailPage({
           <h3 style={{ marginTop: 0 }}>
             <span className="badge ok">{e.cardType.replace(/_/g, " ")}</span>
             <span className="badge">
+              <QuorumMark />
               verified {e.verifiedCount}× · {relativeTime(e.lastVerifiedAt)}
             </span>
           </h3>

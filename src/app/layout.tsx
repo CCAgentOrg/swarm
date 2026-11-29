@@ -1,10 +1,33 @@
 import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Saira_Condensed } from "next/font/google";
 import Nav from "@/components/Nav";
 import RawLink from "@/components/RawLink";
 import { attribution, getInstance } from "@/instance";
 import { platform } from "@/platform";
 import "./globals.css";
+
+// Three-role type system (see globals.css): condensed display for
+// headlines and numerals, Plex Sans for prose, Plex Mono for protocol
+// and data. Self-hosted by next/font — no third-party requests at runtime.
+const display = Saira_Condensed({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-saira-cond",
+  display: "swap",
+});
+const body = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-sans",
+  display: "swap",
+});
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: `${platform.name} — the open swarm platform`,
@@ -25,7 +48,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   } as CSSProperties;
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body style={themeVars}>
         <Nav brandName={platform.name} attribution={attribution(instance)} docsUrl={docsUrl} />
         <main className="shell">{children}</main>
