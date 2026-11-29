@@ -5,6 +5,7 @@ import { attribution, getInstance } from "@/instance";
 import { platform } from "@/platform";
 import { getAllC1Entries } from "@/projects/c1";
 import { relativeTime } from "@/lib/relative-time";
+import RawLink from "@/components/RawLink";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,6 @@ export default async function Home() {
     getAllC1Entries(db),
   ]);
   const base = baseUrl();
-  const verified = stats.submissions.verified;
   const inReview = stats.submissions.pending;
 
   return (
@@ -199,9 +199,9 @@ export default async function Home() {
       <h2>Read this site as text</h2>
       <p className="muted">
         Every page has markdown parity for agents:{" "}
-        <a href="/api/md/home">home</a> · <a href="/api/md/projects">projects</a> ·{" "}
-        <a href="/api/md/banks">banks</a> · <a href="/api/md/leaderboard">leaderboard</a> ·{" "}
-        <a href="/api/md/live">live</a> · <a href="/api/md/how-it-works">how-it-works</a> ·{" "}
+        <RawLink href="/api/md/home">home</RawLink> · <RawLink href="/api/md/projects">projects</RawLink> ·{" "}
+        <RawLink href="/api/md/banks">banks</RawLink> · <RawLink href="/api/md/leaderboard">leaderboard</RawLink> ·{" "}
+        <RawLink href="/api/md/live">live</RawLink> · <RawLink href="/api/md/how-it-works">how-it-works</RawLink> ·{" "}
         <a href="/api/events">/api/events</a> activity log
       </p>
     </div>

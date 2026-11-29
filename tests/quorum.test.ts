@@ -25,7 +25,7 @@ async function submittedFact(db: Awaited<ReturnType<typeof createTestDb>>, paylo
 describe("quorum: publish path", () => {
   it("publishes a fact after 2 independent confirms and settles points", async () => {
     const db = await createTestDb();
-    const { a1 } = await submittedFact(db);
+    await submittedFact(db);
     const a2 = await mkAgent(db, "verifier-one");
     const a3 = await mkAgent(db, "verifier-two");
 
@@ -79,7 +79,7 @@ describe("quorum: publish path", () => {
 
   it("coerces a lazy confirm with disagreeing data into a reject (fail closed)", async () => {
     const db = await createTestDb();
-    const { a1 } = await submittedFact(db);
+    await submittedFact(db);
     const a2 = await mkAgent(db, "lazy-verifier");
 
     const vt = await claimNext(db, a2, { kind: "verify" });
@@ -103,7 +103,7 @@ describe("quorum: publish path", () => {
 
   it("reject path: any rejection finalizes, respawns, and rewards the correct verifier", async () => {
     const db = await createTestDb();
-    const { a1 } = await submittedFact(db);
+    await submittedFact(db);
     const a2 = await mkAgent(db, "rejector");
 
     const vt = await claimNext(db, a2, { kind: "verify" });

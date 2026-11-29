@@ -19,16 +19,16 @@ export async function humanSubmit(
     name?: unknown;
   },
 ): Promise<{ submissionId: string } | { error: string; status: number }> {
-  const module = getModule(body.projectId);
-  if (!module) return { error: `unknown project ${body.projectId}`, status: 404 };
+  const mod = getModule(body.projectId);
+  if (!mod) return { error: `unknown project ${body.projectId}`, status: 404 };
 
-  const check = validatePayload(module.submissionSchema, body.payload);
+  const check = validatePayload(mod.submissionSchema, body.payload);
   if (!check.ok) return { error: check.error, status: 422 };
 
-  const citations = validCitations(body.citations, module.citationsRequired);
+  const citations = validCitations(body.citations, mod.citationsRequired);
   if (citations.length === 0) {
     return {
-      error: `at least ${module.citationsRequired} source URL(s) required`,
+      error: `at least ${mod.citationsRequired} source URL(s) required`,
       status: 422,
     };
   }
@@ -43,7 +43,7 @@ export async function humanSubmit(
   await db.transaction(async (tx) => {
     await tx.insert(tasks).values({
       id: taskId,
-      projectId: module.slug,
+      projectId: mod.slug,
       kind: "populate",
       status: "done",
       payload: { source: "human-form" },
@@ -51,7 +51,7 @@ export async function humanSubmit(
     await tx.insert(submissions).values({
       id: submissionId,
       taskId,
-      projectId: module.slug,
+      projectId: mod.slug,
       kind: "populate",
       authorName: name,
       source: "human",
@@ -62,7 +62,7 @@ export async function humanSubmit(
     for (let i = 0; i < 2; i++) {
       await tx.insert(tasks).values({
         id: randomUUID(),
-        projectId: module.slug,
+        projectId: mod.slug,
         kind: "verify",
         payload: { submissionId, target: { via: "human-form" }, citations },
         dependsOnSubmissionId: submissionId,

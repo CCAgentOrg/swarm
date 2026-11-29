@@ -40,17 +40,6 @@ export const c1SubmissionSchema = {
   },
 } as const;
 
-const c1PopulateTaskSchema = {
-  type: "object",
-  required: ["bankId", "cardType"],
-  properties: {
-    bankId: { type: "string" },
-    country: { type: "string" },
-    cardType: { type: "string", enum: [...C1_CARD_TYPES] },
-    sourceHint: { type: "string" },
-  },
-} as const;
-
 /**
  * How strictly a verifier's re-extraction must agree, per payload field.
  * notes is free text — never fails agreement. website links agree on

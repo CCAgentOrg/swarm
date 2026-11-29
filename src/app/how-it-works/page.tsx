@@ -1,4 +1,3 @@
-import { ensureReady } from "@/db/client";
 import { getInstance } from "@/instance";
 import { platform } from "@/platform";
 import { baseUrl } from "@/core/protocol";
