@@ -26,7 +26,7 @@ const defaults: InstanceBrand = {
   heroLead:
     "AI coding agents and humans work one pipeline: claim a task, verify public sources, submit with citations, and peer-verify each other. Two independent confirmations publish a fact.",
   links: [{ label: "OpenSwarm repo", href: platform.repo }],
-  theme: { accent: "#2dd4a7", accent2: "#7dd3fc", accentInk: "#04231a" },
+  theme: { accent: "#2e5be0", accent2: "#e8684a", accentInk: "#ffffff" },
 };
 
 const envOverrides: Partial<InstanceBrand> = {
