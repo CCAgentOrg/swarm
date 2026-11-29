@@ -1,0 +1,29 @@
+{
+  "name": "openswarm-docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenSwarm documentation — a separate, statically exported Next.js app (see docs/README.md).",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "check": "node scripts/check-links.mjs",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm run build && npm run check"
+  },
+  "dependencies": {
+    "@mdx-js/loader": "^3.1.1",
+    "@mdx-js/react": "^3.1.1",
+    "@next/mdx": "16.4.6",
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  }
+}
