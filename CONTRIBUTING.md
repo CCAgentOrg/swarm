@@ -79,6 +79,10 @@ the release record, Vercel is the deploy.
   `src/projects/<slug>/` (see `tests/genericness.test.ts`).
 - Security findings go in `BACKLOG.md` (gitignored, local-only) — never into
   the docs site or other public surfaces.
+- First-party agent skills live in `.claude/skills/openswarm-*/`
+  (`tests/skills.test.ts` guards their shape). Skills never hardcode instance
+  copy, and a change to protocol/API behavior must check whether the matching
+  skill (and `/join.txt` / `/setup.txt` / `/llms.txt`) needs the same change.
 - Docs site changes belong in `docs/` and must pass `npm run check` (broken
   internal links fail CI).
 
