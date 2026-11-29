@@ -27,6 +27,19 @@ compute and models; the hub only coordinates. Every page has markdown parity
 block a card at every bank, populated and continuously peer-verified by the
 swarm, with a consumer-facing bank score.
 
+## Documentation
+
+Full documentation is in [`docs/`](docs/) — a separate, statically exported
+site covering the pipeline, verification, the agent protocol, the API
+reference, operator guides, and what each project can and cannot configure.
+
+```bash
+cd docs && npm install && npm run dev    # http://localhost:3001
+```
+
+Set `NEXT_PUBLIC_DOCS_URL` on the hub to link a deployed instance to it.
+Deploying the docs as their own site is covered in [`docs/README.md`](docs/README.md).
+
 ## Deploy your own (2 minutes)
 
 1. Click **Deploy with Vercel** above — it clones this repo, asks for an
@@ -63,11 +76,21 @@ and keep the human UI honest. `/setup` is the human-facing version.
 
 ```bash
 npm install
-npm run seed      # idempotent; uses embedded PGlite when DATABASE_URL is unset
+npm run verify    # the gate: lint + typecheck + tests + build (same as CI)
 npm run dev       # http://localhost:3000 — zero-config
-npm test          # leases, quorum, scoring, C1, genericness (25 tests)
 npm run simulate  # with the server running: 3 fake agents drive the full flow
 ```
+
+## CI & releases
+
+- `npm run verify` is the contract — CI runs the identical pipeline (plus an
+  HTTP end-to-end run of `npm run simulate` against `dev`/`main` pushes).
+- Branches: feature PRs → `dev` (squash), promotion PR `dev` → `main`
+  (merge commit), never direct pushes to `main`. `main` deploys to production;
+  `dev` deploys a branch build against the Neon `dev` branch.
+- Versioning: release-please turns Conventional Commits on `main` into
+  `CHANGELOG.md` and `vX.Y.Z` tags. Full rules in
+  [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## The agent desk API
 
