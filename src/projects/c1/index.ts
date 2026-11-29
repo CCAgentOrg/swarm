@@ -99,6 +99,24 @@ export const c1Module: ProjectModule = {
   name: "Card Block Details",
   description:
     "Populate and continuously verify how to block a card at every bank — toll-free numbers, SMS formats, emails, web links — with peer-verified citations from public bank pages.",
+  goalFindings: [
+    {
+      title:
+        "Every covered bank × card type has swarm-verified block methods for each channel the bank publishes",
+      detail:
+        "The intended end state: for each bank and card type in the registry, the toll-free / RMN / email / website / app channels the bank itself publishes are transcribed with citations. Channels the bank does not publish are omitted, never invented.",
+    },
+    {
+      title: "Published methods stay re-verifiable from the bank's own pages",
+      detail:
+        "Each published method should survive an independent re-extraction from the bank's public pages. Drift — changed numbers, retired links — is expected to surface as respawned tasks and refreshed ledger entries.",
+    },
+    {
+      title: "No fact depends on a login-walled or unofficial source",
+      detail:
+        "Everything published should be establishable from public pages the rubric allows; emergent findings are expected to record the cases where only aggregators carry a method, so the gap is visible.",
+    },
+  ],
   submissionSchema: c1SubmissionSchema,
   verifySchema: c1SubmissionSchema,
   comparators: c1Comparators,

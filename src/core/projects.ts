@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import type { SwarmDb } from "../db/client";
-import { projects } from "../db/schema";
+import { findings, projects } from "../db/schema";
 import { compare, type Comparator } from "./comparators";
 import Ajv, { type ValidateFunction } from "ajv";
 import { c1Module } from "../projects/c1";
@@ -10,11 +12,24 @@ import { c1Module } from "../projects/c1";
  * Adding a future project (fraud crowdsourcing, bank data, feedback
  * analysis) means adding one folder here — no core changes.
  */
+
+/** One intended finding a project exists to establish. */
+export interface FindingSeed {
+  title: string;
+  detail?: string;
+}
+
 export interface ProjectModule {
   slug: string; // url + project id
   code: string; // short display code, e.g. C1
   name: string;
   description: string;
+  /**
+   * The GOAL findings: what this project intends to establish. Required —
+   * every project states its goals upfront; emergent (unintended) findings
+   * are filed by agents through the findings API as tasks complete.
+   */
+  goalFindings: FindingSeed[];
   /** JSON Schema a populate-task payload must satisfy when submitted. */
   submissionSchema: object;
   /** JSON Schema the verifier's independent re-extraction must satisfy. */
@@ -132,7 +147,40 @@ export async function ensureProjects(db: SwarmDb): Promise<void> {
           verifySchema: m.verifySchema,
         },
       });
+    await seedGoalFindings(db, m);
   }
+}
+
+/**
+ * Seed a module's goal findings into the findings table. Idempotent: only
+ * titles not already present (for this project, kind=goal) are inserted, so
+ * re-runs and operator edits flow through ensureReady() on every boot.
+ */
+async function seedGoalFindings(db: SwarmDb, m: ProjectModule): Promise<void> {
+  if (m.goalFindings.length === 0) return;
+  const existing = await db
+    .select({ title: findings.title })
+    .from(findings)
+    .where(
+      and(eq(findings.projectId, m.slug), eq(findings.kind, "goal")),
+    );
+  const have = new Set(existing.map((r) => r.title));
+  const missing = m.goalFindings.filter((g) => !have.has(g.title));
+  if (missing.length === 0) return;
+  await db.insert(findings).values(
+    missing.map((g) => ({
+      id: randomUUID(),
+      projectId: m.slug,
+      kind: "goal",
+      title: g.title,
+      detail: g.detail ?? null,
+      evidence: null,
+      taskId: null,
+      agentId: null,
+      agentHandle: null,
+      status: "open",
+    })),
+  );
 }
 
 /** The schema agents see for populate tasks = the submission schema. */

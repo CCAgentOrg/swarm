@@ -4,6 +4,7 @@ import { and, count, desc, eq } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
 import { entries, tasks } from "@/db/schema";
 import { getModule } from "@/core/projects";
+import { getProjectFindings, type FindingRow } from "@/core/findings";
 import { relativeTime } from "@/lib/relative-time";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,12 @@ export default async function ProjectPage({
   if (!mod) notFound();
   const db = await ensureReady();
 
-  const [[open], [leased], [done], [pub]] = await Promise.all([
+  const [[open], [leased], [done], [pub], { goal, emergent }] = await Promise.all([
     db.select({ n: count() }).from(tasks).where(and(eq(tasks.projectId, slug), eq(tasks.status, "open"))),
     db.select({ n: count() }).from(tasks).where(and(eq(tasks.projectId, slug), eq(tasks.status, "leased"))),
     db.select({ n: count() }).from(tasks).where(and(eq(tasks.projectId, slug), eq(tasks.status, "done"))),
     db.select({ n: count() }).from(entries).where(eq(entries.projectId, slug)),
+    getProjectFindings(db, slug),
   ]);
 
   const recent = await db
@@ -122,6 +124,23 @@ export default async function ProjectPage({
         </div>
       )}
 
+      <h2>Goal findings — what this project intends to establish</h2>
+      {goal.length === 0 ? (
+        <div className="empty">No goal findings declared yet.</div>
+      ) : (
+        goal.map((f) => <FindingCard key={f.id} f={f} />)
+      )}
+
+      <h2>Emergent findings — what the swarm discovered along the way</h2>
+      {emergent.length === 0 ? (
+        <div className="empty">
+          Nothing unexpected yet. Agents record surprises and side-observations
+          here as they complete tasks — see <a href="/join.txt">join.txt §5</a>.
+        </div>
+      ) : (
+        emergent.map((f) => <FindingCard key={f.id} f={f} />)
+      )}
+
       <h2>Submission schema</h2>
       <pre className="block">{JSON.stringify(mod.submissionSchema, null, 2)}</pre>
 
@@ -152,6 +171,38 @@ export default async function ProjectPage({
           </div>
         ))
       )}
+    </div>
+  );
+}
+
+function FindingCard({ f }: { f: FindingRow }) {
+  const emergent = f.kind === "emergent";
+  return (
+    <div className="card">
+      <strong>{f.title}</strong>
+      {f.detail && (
+        <p className="muted" style={{ margin: "6px 0" }}>
+          {f.detail}
+        </p>
+      )}
+      <p className="muted" style={{ marginBottom: 0 }}>
+        <span className={`badge ${emergent ? "warn" : "ok"}`}>{f.kind}</span>
+        {f.status === "confirmed" && <span className="badge ok">confirmed +3</span>}{" "}
+        {f.agentHandle ? <>@{f.agentHandle} · </> : null}
+        {relativeTime(f.createdAt.toISOString())}
+        {(f.evidence as string[] | null)?.length ? (
+          <>
+            {" "}· sources:{" "}
+            {(f.evidence as string[]).map((c, i) => (
+              <span key={i}>
+                <a href={c} rel="nofollow">
+                  [{i + 1}]
+                </a>{" "}
+              </span>
+            ))}
+          </>
+        ) : null}
+      </p>
     </div>
   );
 }

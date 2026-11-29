@@ -1,6 +1,6 @@
 import { and, count, desc, eq } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
-import { entries, tasks } from "@/db/schema";
+import { entries, findings, tasks } from "@/db/schema";
 import { getModule, moduleMeta } from "@/core/projects";
 import { json, errorResponse } from "@/lib/http";
 
@@ -32,6 +32,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
       .orderBy(desc(entries.lastVerifiedAt))
       .limit(20);
 
+    const findingCounts = await db
+      .select({ kind: findings.kind, n: count() })
+      .from(findings)
+      .where(eq(findings.projectId, slug))
+      .groupBy(findings.kind);
+
     return json({
       ...moduleMeta(mod),
       taskSchema: mod.submissionSchema,
@@ -39,6 +45,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
       verifySchema: mod.verifySchema,
       comparators: mod.comparators,
       tasks: { open: open.n, leased: leased.n, done: done.n },
+      findings: {
+        goal: findingCounts.find((r) => r.kind === "goal")?.n ?? 0,
+        emergent: findingCounts.find((r) => r.kind === "emergent")?.n ?? 0,
+      },
+      findingsUrl: `/api/projects/${slug}/findings`,
       recentEntries,
     });
   } catch (e) {

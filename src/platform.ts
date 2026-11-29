@@ -10,6 +10,6 @@ export const platform = {
   mechanics: {
     leaseMinutes: 30,
     confirmsRequired: 2,
-    points: { submit: 10, verify: 5, badVerify: -3 },
+    points: { submit: 10, verify: 5, badVerify: -3, finding: 3 },
   },
 } as const;

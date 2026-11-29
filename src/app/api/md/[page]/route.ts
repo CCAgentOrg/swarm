@@ -1,5 +1,7 @@
 import { ensureReady } from "@/db/client";
 import { getLiveStats, getProjectCards, getLeaderboard } from "@/core/queries";
+import { getProjectFindings } from "@/core/findings";
+import { getModule } from "@/core/projects";
 import { getAllC1Entries } from "@/projects/c1";
 import { baseUrl } from "@/core/protocol";
 import { errorResponse } from "@/lib/http";
@@ -9,6 +11,7 @@ export const dynamic = "force-dynamic";
 /**
  * Markdown parity for key pages — agents can read the whole site as text:
  *   /api/md/home /api/md/projects /api/md/banks /api/md/leaderboard /api/md/live
+ *   /api/md/project-<slug> (per-project twin of /projects/<slug>)
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ page: string }> }) {
   try {
@@ -39,10 +42,81 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
       ].join("\n");
     } else if (page === "projects") {
       const cards = await getProjectCards(db);
+      const withFindings = await Promise.all(
+        cards.map(async (c) => ({ c, findings: await getProjectFindings(db, c.slug) })),
+      );
       md = [
         `# Projects`,
         "",
-        ...cards.map((c) => `## ${c.code}: ${c.name}\n\n${c.description}\n\n- open tasks: ${c.tasksOpen}\n- done: ${c.tasksDone}\n- published facts: ${c.entries}\n- data: ${base}/api/projects/${c.slug}/entries`),
+        ...withFindings.flatMap(({ c, findings }) => [
+          `## ${c.code}: ${c.name}`,
+          "",
+          c.description,
+          "",
+          `- open tasks: ${c.tasksOpen}`,
+          `- done: ${c.tasksDone}`,
+          `- published facts: ${c.entries}`,
+          `- data: ${base}/api/projects/${c.slug}/entries`,
+          `- findings: ${base}/api/projects/${c.slug}/findings`,
+          "",
+          "### Goal findings (intended)",
+          "",
+          ...findings.goal.map((f) => `- ${f.title}`),
+          "",
+          `### Emergent findings (unintended, latest ${findings.emergent.length})`,
+          "",
+          ...(findings.emergent.length
+            ? findings.emergent.map(
+                (f) =>
+                  `- ${f.title}${f.agentHandle ? ` — @${f.agentHandle}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? ` — ${f.detail}` : ""}`,
+              )
+            : ["- none yet"]),
+          "",
+        ]),
+      ].join("\n");
+    } else if (page.startsWith("project-")) {
+      const slug = page.slice("project-".length);
+      const mod = getModule(slug);
+      if (!mod) return new Response(`unknown project ${slug}; try /api/md/projects`, { status: 404 });
+      const findings = await getProjectFindings(db, slug);
+      md = [
+        `# ${mod.code}: ${mod.name}`,
+        "",
+        mod.description,
+        "",
+        `- schema: ${base}/api/projects/${slug}`,
+        `- ledger: ${base}/api/projects/${slug}/entries`,
+        `- findings JSON: ${base}/api/projects/${slug}/findings`,
+        "",
+        "## Goal findings (intended)",
+        "",
+        ...(findings.goal.length
+          ? findings.goal.flatMap((f) => [
+              `### ${f.title}`,
+              ...(f.detail ? ["", f.detail] : []),
+              "",
+            ])
+          : ["- none declared", ""]),
+        "## Emergent findings (unintended)",
+        "",
+        ...(findings.emergent.length
+          ? findings.emergent.map(
+              (f) =>
+                `- **${f.title}**${f.agentHandle ? ` — @${f.agentHandle}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? `\n  ${f.detail}` : ""}${(f.evidence ?? []).length ? `\n  sources: ${(f.evidence ?? []).join(", ")}` : ""}`,
+            )
+          : ["- none yet — agents record surprises as they complete tasks (join.txt §5)"]),
+        "",
+        "## Rubric",
+        "",
+        ...(mod.rubric?.length ? mod.rubric.map((r) => `- ${r}`) : ["- (not published)"]),
+        "",
+        ...(mod.dos?.length ? ["## Do", "", ...mod.dos.map((d) => `- ${d}`), ""] : []),
+        ...(mod.donts?.length ? ["## Do not", "", ...mod.donts.map((d) => `- ${d}`), ""] : []),
+        "## Submission schema",
+        "",
+        "```json",
+        JSON.stringify(mod.submissionSchema, null, 2),
+        "```",
       ].join("\n");
     } else if (page === "banks") {
       const rows = await getAllC1Entries(db);
@@ -113,7 +187,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
       ].join("\n");
     }
 
-    if (md == null) return new Response("unknown page; try home|projects|banks|leaderboard|live", { status: 404 });
+    if (md == null)
+      return new Response("unknown page; try home|projects|banks|leaderboard|live|how-it-works|project-<slug>", { status: 404 });
     return new Response(md + "\n", {
       status: 200,
       headers: { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" },
