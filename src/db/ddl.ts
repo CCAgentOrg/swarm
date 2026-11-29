@@ -71,6 +71,7 @@ export const CORE_DDL: string[] = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE INDEX IF NOT EXISTS verifications_submission_idx ON verifications(submission_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS verifications_submission_verifier_idx ON verifications(submission_id, verifier_agent_id)`,
   `CREATE TABLE IF NOT EXISTS entries (
     id text PRIMARY KEY,
     project_id text NOT NULL,

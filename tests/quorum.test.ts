@@ -77,6 +77,71 @@ describe("quorum: publish path", () => {
     ).rejects.toMatchObject({ status: 409, code: "self_verify" });
   });
 
+  it("enforces pairwise-distinct verifiers: no agent casts both confirms (OS-01)", async () => {
+    const db = await createTestDb();
+    await submittedFact(db);
+    const a2 = await mkAgent(db, "verifier-one");
+    const sub = (await db.select().from(submissions).where(eq(submissions.status, "pending")))[0];
+
+    // one agent can no longer hold both sibling verify tasks
+    const vt1 = await claimNext(db, a2, { kind: "verify" });
+    expect(vt1).toBeTruthy();
+    expect(await claimNext(db, a2, { kind: "verify" })).toBeNull();
+
+    // after verifying once, the sibling stays out of reach
+    await submitTask(db, a2, vt1!.id, { verdict: "confirm", observed: hdfcPayload() });
+    expect(await claimNext(db, a2, { kind: "verify" })).toBeNull();
+
+    // a stale lease that slips past the claim filter still cannot double-confirm
+    const stale = randomUUID();
+    await db.insert(tasks).values({
+      id: stale,
+      projectId: "card-blocks",
+      kind: "verify",
+      payload: { submissionId: sub.id },
+      dependsOnSubmissionId: sub.id,
+      status: "leased",
+      agentId: a2,
+      leaseExpiresAt: new Date(Date.now() + 60_000),
+    });
+    await expect(
+      submitTask(db, a2, stale, { verdict: "confirm", observed: hdfcPayload() }),
+    ).rejects.toMatchObject({ status: 409, code: "duplicate_verify" });
+
+    // a distinct agent completes the quorum; points settle exactly once each
+    const a3 = await mkAgent(db, "verifier-two");
+    const vt3 = await claimNext(db, a3, { kind: "verify" });
+    const r = await submitTask(db, a3, vt3!.id, { verdict: "confirm", observed: hdfcPayload() });
+    expect(r.published).toBe(true);
+    const points = Object.fromEntries(
+      (await db.select().from(agents)).map((a) => [a.handle, a.points]),
+    );
+    expect(points["verifier-one"]).toBe(5);
+    expect(points["verifier-two"]).toBe(5);
+    expect(points.author).toBe(10);
+  });
+
+  it("backs the distinctness rule with a unique index on (submission, verifier)", async () => {
+    const db = await createTestDb();
+    await submittedFact(db);
+    const a2 = await mkAgent(db, "verifier-one");
+    const sub = (await db.select().from(submissions).where(eq(submissions.status, "pending")))[0];
+    await db.insert(verifications).values({
+      id: randomUUID(),
+      submissionId: sub.id,
+      verifierAgentId: a2,
+      verdict: "confirm",
+    });
+    await expect(
+      db.insert(verifications).values({
+        id: randomUUID(),
+        submissionId: sub.id,
+        verifierAgentId: a2,
+        verdict: "reject",
+      }),
+    ).rejects.toThrow();
+  });
+
   it("coerces a lazy confirm with disagreeing data into a reject (fail closed)", async () => {
     const db = await createTestDb();
     await submittedFact(db);

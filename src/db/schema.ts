@@ -107,7 +107,12 @@ export const verifications = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("verifications_submission_idx").on(t.submissionId)],
+  (t) => [
+    index("verifications_submission_idx").on(t.submissionId),
+    // pairwise-distinct verifiers: one agent can record a verdict on a
+    // submission only once (OS-01)
+    uniqueIndex("verifications_submission_verifier_idx").on(t.submissionId, t.verifierAgentId),
+  ],
 );
 
 export const entries = pgTable(

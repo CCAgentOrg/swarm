@@ -93,17 +93,38 @@ export async function claimNext(
       );
     }
 
-    // 4. pick FIFO candidate
+    // 4. pick FIFO candidate, skipping verify tasks this agent cannot take:
+    //    pairwise-distinct verifiers (OS-01) — never take a verify task for a
+    //    submission you already verified or whose sibling you hold leased
     const conds = [eq(tasks.status, "open")];
     if (opts.projectId) conds.push(eq(tasks.projectId, opts.projectId));
     if (opts.kind) conds.push(eq(tasks.kind, opts.kind));
     const candidates = await tx
-      .select({ id: tasks.id })
+      .select({ id: tasks.id, kind: tasks.kind, submissionId: tasks.dependsOnSubmissionId })
       .from(tasks)
       .where(and(...conds))
       .orderBy(asc(tasks.createdAt), asc(tasks.id))
-      .limit(1);
-    const candidateId = candidates[0]?.id;
+      .limit(50);
+    const verifiedByMe = await tx
+      .select({ s: verifications.submissionId })
+      .from(verifications)
+      .where(eq(verifications.verifierAgentId, agentId));
+    const leasedByMe = await tx
+      .select({ s: tasks.dependsOnSubmissionId })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.agentId, agentId),
+          eq(tasks.status, "leased"),
+          eq(tasks.kind, "verify"),
+        ),
+      );
+    const blocked = new Set<string>(
+      [...verifiedByMe, ...leasedByMe].map((r) => r.s).filter((s): s is string => Boolean(s)),
+    );
+    const candidateId = candidates.find(
+      (c) => c.kind !== "verify" || !c.submissionId || !blocked.has(c.submissionId),
+    )?.id;
     if (!candidateId) return null;
 
     // 5. atomic claim
@@ -328,6 +349,23 @@ async function submitVerify(
   }
   if (submission.authorAgentId && submission.authorAgentId === agentId) {
     throw new DeskError(409, "self_verify", "verifier must differ from the submission author");
+  }
+  // Pairwise-distinct verifiers (OS-01): an agent may record a verdict on a
+  // submission only once. Defense in depth behind the claim filter and the
+  // (submission_id, verifier_agent_id) unique index.
+  const [dup] = await db
+    .select({ id: verifications.id })
+    .from(verifications)
+    .where(
+      and(eq(verifications.submissionId, submissionId), eq(verifications.verifierAgentId, agentId)),
+    )
+    .limit(1);
+  if (dup) {
+    throw new DeskError(
+      409,
+      "duplicate_verify",
+      "you already verified this submission; release the task — a distinct agent must take it",
+    );
   }
 
   let verdict = body.verdict as "confirm" | "reject";
