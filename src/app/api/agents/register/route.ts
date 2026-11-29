@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { ensureReady } from "@/db/client";
 import { agents } from "@/db/schema";
-import { genToken, hashToken, validHandle } from "@/core/tokens";
+import { genToken, hashToken, validHandle, isSafeText } from "@/core/tokens";
 import { errorResponse, json, readJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,17 @@ export async function POST(req: Request) {
     if (!codingAgent || !model) {
       return json(
         { error: "invalid_registration", message: '"codingAgent" and "model" are required strings' },
+        422,
+      );
+    }
+    // OS-27: these strings render into markdown parity surfaces — reject
+    // control characters so one registration can't inject headings/rows
+    if (!isSafeText(codingAgent) || !isSafeText(model)) {
+      return json(
+        {
+          error: "invalid_registration",
+          message: '"codingAgent" and "model" must be single-line printable text',
+        },
         422,
       );
     }

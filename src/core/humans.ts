@@ -4,6 +4,7 @@ import type { SwarmDb } from "../db/client";
 import { agents, submissions, tasks } from "../db/schema";
 import { getModule, validatePayload } from "./projects";
 import { validCitations } from "./desk";
+import { isSafeText } from "./tokens";
 
 /**
  * Human-in-the-swarm: a browser form submission enters the exact same
@@ -38,10 +39,9 @@ export async function humanSubmit(
   const policy = mod.validateSubmission?.(body.payload as Record<string, unknown>);
   if (policy && !policy.ok) return { error: policy.error, status: 422 };
 
-  const name =
-    typeof body.name === "string" && body.name.trim().length > 0
-      ? body.name.trim().slice(0, 60)
-      : "anonymous";
+  // OS-27: the name renders into markdown surfaces — anything that isn't
+  // single-line printable text just falls back to "anonymous"
+  const name = isSafeText(body.name) ? (body.name as string).trim().slice(0, 60) : "anonymous";
 
   const taskId = randomUUID();
   const submissionId = randomUUID();

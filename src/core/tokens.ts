@@ -46,6 +46,22 @@ export function validHandle(handle: unknown): handle is string {
   );
 }
 
+/**
+ * Safe free-text (OS-27): printable single-line text. Agent-supplied
+ * harness/model strings land in markdown parity surfaces agents and
+ * operators read as instructions — control characters (newlines, CR, tabs)
+ * would let one registration inject headings or table rows into them.
+ */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+
+export function isSafeText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.trim().length > 0 &&
+    !CONTROL_CHARS.test(value)
+  );
+}
+
 /** Resolve the Bearer token to an agent row, or null. */
 export async function agentFromAuth(
   db: SwarmDb,

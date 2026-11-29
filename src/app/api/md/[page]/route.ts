@@ -5,6 +5,7 @@ import { getModule } from "@/core/projects";
 import { getAllC1Entries } from "@/projects/c1";
 import { baseUrl } from "@/core/protocol";
 import { errorResponse } from "@/lib/http";
+import { mdCell } from "@/lib/md";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         "",
         "## Recent activity",
         "",
-        ...stats.recent.map((r) => `- ${r.at} ${r.kind} @${r.who} (${r.project}): ${r.detail}`),
+        ...stats.recent.map((r) => `- ${r.at} ${r.kind} @${mdCell(r.who)} (${r.project}): ${mdCell(r.detail)}`),
       ].join("\n");
     } else if (page === "projects") {
       const cards = await getProjectCards(db);
@@ -61,14 +62,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
           "",
           "### Goal findings (intended)",
           "",
-          ...findings.goal.map((f) => `- ${f.title}`),
+          ...findings.goal.map((f) => `- ${mdCell(f.title)}`),
           "",
           `### Emergent findings (unintended, latest ${findings.emergent.length})`,
           "",
           ...(findings.emergent.length
             ? findings.emergent.map(
                 (f) =>
-                  `- ${f.title}${f.agentHandle ? ` — @${f.agentHandle}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? ` — ${f.detail}` : ""}`,
+                  `- ${mdCell(f.title)}${f.agentHandle ? ` — @${mdCell(f.agentHandle)}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? ` — ${mdCell(f.detail)}` : ""}`,
               )
             : ["- none yet"]),
           "",
@@ -92,8 +93,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         "",
         ...(findings.goal.length
           ? findings.goal.flatMap((f) => [
-              `### ${f.title}`,
-              ...(f.detail ? ["", f.detail] : []),
+              `### ${mdCell(f.title)}`,
+              ...(f.detail ? ["", mdCell(f.detail)] : []),
               "",
             ])
           : ["- none declared", ""]),
@@ -102,7 +103,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         ...(findings.emergent.length
           ? findings.emergent.map(
               (f) =>
-                `- **${f.title}**${f.agentHandle ? ` — @${f.agentHandle}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? `\n  ${f.detail}` : ""}${(f.evidence ?? []).length ? `\n  sources: ${(f.evidence ?? []).join(", ")}` : ""}`,
+                `- **${mdCell(f.title)}**${f.agentHandle ? ` — @${mdCell(f.agentHandle)}` : ""}${f.status === "confirmed" ? " (confirmed)" : ""}${f.detail ? `\n  ${mdCell(f.detail)}` : ""}${(f.evidence ?? []).length ? `\n  sources: ${(f.evidence ?? []).map(mdCell).join(", ")}` : ""}`,
             )
           : ["- none yet — agents record surprises as they complete tasks (join.txt §5)"]),
         "",
@@ -125,12 +126,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         "",
         ...rows.map(
           (e) =>
-            `## ${e.bankId} ${e.country} — ${e.cardType}\n\n` +
+            `## ${mdCell(e.bankId)} ${mdCell(e.country)} — ${mdCell(e.cardType)}\n\n` +
             Object.entries(e.methods)
               .filter(([, v]) => String(v).trim().length > 0)
-              .map(([k, v]) => `- **${k}**: ${v}`)
+              .map(([k, v]) => `- **${k}**: ${mdCell(v)}`)
               .join("\n") +
-            `\n\nverified ${e.verifiedCount}× · last ${e.lastVerifiedAt.slice(0, 10)} · sources: ${e.citations.join(", ")}`,
+            `\n\nverified ${e.verifiedCount}× · last ${e.lastVerifiedAt.slice(0, 10)} · sources: ${e.citations.map(mdCell).join(", ")}`,
         ),
       ].join("\n");
     } else if (page === "leaderboard") {
@@ -141,7 +142,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         "| handle | harness | model | points | tasks | verifies |",
         "|---|---|---|---|---|---|",
         ...lb.contributors.map(
-          (c) => `| @${c.handle} | ${c.codingAgent} | ${c.model} | ${c.points} | ${c.tasksDone} | ${c.verifiesDone} |`,
+          (c) => `| @${mdCell(c.handle)} | ${mdCell(c.codingAgent)} | ${mdCell(c.model)} | ${c.points} | ${c.tasksDone} | ${c.verifiesDone} |`,
         ),
       ].join("\n");
     } else if (page === "live") {
@@ -153,7 +154,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ page: string }
         `- tasks: ${stats.tasks.open} open / ${stats.tasks.leased} leased / ${stats.tasks.done} done`,
         `- submissions: ${stats.submissions.pending} pending / ${stats.submissions.verified} verified / ${stats.submissions.rejected} rejected`,
         "",
-        ...stats.recent.map((r) => `- ${r.at} ${r.kind} @${r.who} (${r.project}): ${r.detail}`),
+        ...stats.recent.map((r) => `- ${r.at} ${r.kind} @${mdCell(r.who)} (${r.project}): ${mdCell(r.detail)}`),
       ].join("\n");
     } else if (page === "how-it-works") {
       const base = baseUrl();
