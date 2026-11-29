@@ -56,6 +56,11 @@ the warning.
 Vercel deploys `main` to production on every merge; the tag is the release
 record and Vercel is the deploy. To pin what an instance runs, deploy a tag.
 
+One quirk: the release PR is opened by the Actions token, so GitHub runs no
+CI on it (its anti-recursion rule). Its diff is only the version bump and
+changelog, and it merges with administrator privileges — the one legitimate
+use of the bypass.
+
 ## Operating your own fork
 
 Forks inherit everything: the workflows run on GitHub Actions with no

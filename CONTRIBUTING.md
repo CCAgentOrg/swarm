@@ -61,6 +61,11 @@ Release. Versions follow semver: MAJOR = breaking protocol/API changes,
 MINOR = features, PATCH = fixes (while in 0.x, breaking changes may land as
 minor bumps).
 
+Release PRs are created with the Actions token, so GitHub never runs CI on
+them (its anti-recursion rule) — they are the one case where an
+administrator merge (`--admin` / "Merge without waiting") is legitimate;
+their diff is only the version bump and changelog.
+
 Vercel deploys `main` to production independently on every merge; the tag is
 the release record, Vercel is the deploy.
 
