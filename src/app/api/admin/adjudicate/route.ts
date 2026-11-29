@@ -1,6 +1,7 @@
 import { ensureReady } from "@/db/client";
 import { adjudicate } from "@/core/admin";
 import { errorResponse, json, readJson } from "@/lib/http";
+import { safeTokenEqual } from "@/lib/secure";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
     if (!adminToken) {
       return json({ error: "admin_disabled", message: "ADMIN_TOKEN is not configured" }, 503);
     }
-    if (provided !== adminToken) {
+    if (!safeTokenEqual(provided, adminToken)) {
       return json({ error: "forbidden", message: "invalid admin token" }, 403);
     }
 
